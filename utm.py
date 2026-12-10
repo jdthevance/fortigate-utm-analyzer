@@ -49,7 +49,21 @@ except ImportError:  # utm.py copied on its own: -pa is unavailable
 # ─────────────────────────────────────────────────────────────────────────────
 
 def read_config(path: str) -> str:
-    return Path(path).read_text(encoding="utf-8", errors="ignore")
+    return read_config_checked(path)[0]
+
+def read_config_checked(path: str) -> Tuple[str, int, int]:
+    """Read a config as UTF-8. Returns (text, dropped_bytes, first_bad_offset).
+
+    Undecodable bytes are dropped (the historical behaviour), but the caller is
+    told how many and where, so a damaged backup is not audited silently.
+    """
+    raw = Path(path).read_bytes()
+    try:
+        return raw.decode("utf-8"), 0, -1
+    except UnicodeDecodeError as exc:
+        first = exc.start
+    text = raw.decode("utf-8", errors="ignore")
+    return text, len(raw) - len(text.encode("utf-8")), first
 
 def nv(v: Any) -> str:
     """Normalize a config value to a clean string."""
@@ -2286,7 +2300,7 @@ def generate_dos_report(policies, out_path):
 
 
 def generate_summary(all_findings: Dict[str, List[str]], config_path: str, out_path: Path,
-                     notes: List[str] = None):
+                     notes: List[str] = None, redactor=None):
     summary = compute_summary(all_findings)
     if notes:
         summary["coverage_notes"] = list(notes)
@@ -2331,10 +2345,25 @@ def generate_summary(all_findings: Dict[str, List[str]], config_path: str, out_p
     lines.append("")
     lines.append("=" * W)
 
-    out_path.write_text("\n".join(lines), encoding="utf-8")
+    text = "\n".join(lines)
+    findings_out = all_findings
+    if redactor is not None:
+        # Counts were computed above; redact only the text after "SEVERITY: ".
+        text = redactor.text(text)
+        findings_out = {}
+        for section, finds in all_findings.items():
+            cleaned = []
+            for fn in finds:
+                sev, sep, rest = str(fn).partition(": ")
+                cleaned.append(sev + sep + redactor.text(rest) if sep else redactor.text(fn))
+            findings_out[section] = cleaned
+        summary = dict(summary)
+        if summary.get("coverage_notes"):
+            summary["coverage_notes"] = [redactor.text(n) for n in summary["coverage_notes"]]
+    out_path.write_text(text, encoding="utf-8")
     json_path = out_path.with_suffix(".json")
     json_path.write_text(
-        json.dumps({"summary": summary, "findings": all_findings}, indent=2),
+        json.dumps({"summary": summary, "findings": findings_out}, indent=2),
         encoding="utf-8")
     return summary
 
@@ -5367,14 +5396,17 @@ class ReportOutput:
     No generated TXT file is read or scraped. The complete legacy report is a
     shared technical reference, not falsely attributed to an individual finding.
     """
-    def __init__(self, path, references):
+    def __init__(self, path, references, redactor=None):
         self.path = Path(path)
         self.references = references
+        self.redactor = redactor
 
     def __str__(self):
         return str(self.path)
 
     def write_text(self, content, encoding='utf-8'):
+        if self.redactor is not None:
+            content = self.redactor.text(content)
         if self.references is not None:
             self.references[self.path.name] = content
         return self.path.write_text(content, encoding=encoding)
@@ -5437,16 +5469,29 @@ class ReportRedactor:
         self.values = sorted(values, key=len, reverse=True)
         self.pattern = re.compile('|'.join(re.escape(v) for v in self.values)) if values else None
 
+    _PEM = re.compile(r'-----BEGIN [^-]+-----.*?-----END [^-]+-----', re.S)
+    _URL_CRED = re.compile(r'(https?://)[^\s/@]+:[^\s/@]+@')
+    _QUERY = re.compile(r'([?&](?:api[_-]?key|token|password|secret)=)[^&\s]+', re.I)
+
     def text(self, value):
         text = str(value)
+        cache = self.__dict__.setdefault('_cache', {})
+        short = len(text) < 4096
+        if short and text in cache:
+            return cache[text]
+        original = text
         if self.pattern:
             text = self.pattern.sub('[REDACTED]', text)
-        text = re.sub(r'-----BEGIN [^-]+-----.*?-----END [^-]+-----',
-                      '[REDACTED MATERIAL]', text, flags=re.S)
-        # Covers credentials embedded in URLs, without changing ordinary URLs.
-        text = re.sub(r'(https?://)[^\s/@]+:[^\s/@]+@', r'\1[REDACTED]@', text)
-        return re.sub(r'([?&](?:api[_-]?key|token|password|secret)=)[^&\s]+',
-                      r'\1[REDACTED]', text, flags=re.I)
+        if '-----BEGIN' in text:
+            text = self._PEM.sub('[REDACTED MATERIAL]', text)
+        if '://' in text:
+            # Covers credentials embedded in URLs, without changing ordinary URLs.
+            text = self._URL_CRED.sub(r'\1[REDACTED]@', text)
+        if '=' in text:
+            text = self._QUERY.sub(r'\1[REDACTED]', text)
+        if short:
+            cache[original] = text
+        return text
 
     def clean(self, value):
         if isinstance(value, dict):
@@ -5469,6 +5514,66 @@ def vdom_coverage_note(cfg_text: str) -> str:
         msg += " (repeated: " + ", ".join(repeated) + ")"
     return msg + ". Use -pa for VDOM-aware policy analysis; -bgp/-auth are VDOM-aware too."
 
+def split_vdoms(text: str):
+    """Split a multi-VDOM backup into (global_text, {vdom: text}).
+
+    Returns None for a single-VDOM backup. The global text holds the contents
+    of ``config global`` plus any top-level lines; each VDOM text holds the
+    contents of its ``edit <vdom>`` entry. Multi-line quoted values (PEM keys,
+    certificates) are copied through without being read as keywords.
+    """
+    if not re.search(r'^\s*config vdom\s*$', text, re.M):
+        return None
+    glob, vdoms = [], {}
+    depth, mode, current, in_quote = 0, None, None, False
+    for raw in text.splitlines():
+        s = raw.strip()
+        if in_quote:
+            target = vdoms.setdefault(current, []) if (mode == "vdom" and current) else glob
+            target.append(raw)
+            if re.sub(r'\\.', '', s).count('"') % 2:
+                in_quote = False
+            continue
+        word = s.split(None, 1)[0] if s else ""
+        opening = word in ("config", "edit")
+        closing = s in ("end", "next")
+        if closing:
+            depth = max(depth - 1, 0)
+        if depth == 0 and s == "config global" and mode is None:
+            mode = "global"; depth = 1; continue
+        if depth == 0 and s == "config vdom" and mode is None:
+            mode = "vdom"; depth = 1; continue
+        if closing and depth == 0:
+            mode = None; continue
+        if mode == "vdom" and depth == 1:
+            if opening and word == "edit":
+                current = nv(s.split(None, 1)[1]) if len(s.split(None, 1)) > 1 else ""
+                depth = 2
+            elif closing:
+                current = None
+            continue
+        if mode == "vdom" and current:
+            vdoms.setdefault(current, []).append(raw)
+        else:
+            glob.append(raw)
+        if opening:
+            depth += 1
+        if re.sub(r'\\.', '', s).count('"') % 2:
+            in_quote = True
+    vdoms = {name: "\n".join(lines) for name, lines in vdoms.items() if any(l.strip() for l in lines)}
+    if not vdoms:
+        return None
+    return "\n".join(glob), vdoms
+
+
+def label_vdom(finding: str, vdom: str) -> "Finding":
+    """Tag a legacy finding with the VDOM it came from (text and details)."""
+    severity, _, title = str(finding).partition(": ")
+    details = dict(getattr(finding, "details", {}))
+    details.setdefault("vdom", vdom)
+    return Finding(severity, title if vdom == "global" else "[VDOM {}] {}".format(vdom, title), **details)
+
+
 def detect_metadata(config_text, config_path):
     version = re.search(r'^#config-version=\S*?-(\d+\.\d+\.\d+)-', config_text, re.M)
     if not version:
@@ -5480,10 +5585,8 @@ def detect_metadata(config_text, config_path):
             'tool_version': __version__}
 
 
-def build_html_data(all_findings, config_text, config_path, references=None,
-                    coverage_notes=None, domain_status=None):
-    redactor = ReportRedactor(config_text)
-    findings = []
+def iter_html_findings(all_findings, redactor):
+    """Yield one sanitized HTML finding dict at a time (keeps peak memory flat)."""
     for domain, items in all_findings.items():
         for ordinal, item in enumerate(items):
             severity, sep, title = item.partition(':')
@@ -5496,7 +5599,7 @@ def build_html_data(all_findings, config_text, config_path, references=None,
                 obj = obj_match.group(1) or obj_match.group(2)
             cli_hint = title.split('CLI:', 1)[1].strip() if 'CLI:' in title else ''
             stable = '{}\0{}\0{}\0{}'.format(domain, details.get('vdom', ''), item, ordinal)
-            findings.append(dict(
+            finding = dict(
                 id=hashlib.sha256(stable.encode('utf-8')).hexdigest()[:16],
                 severity=severity, domain=domain, title=title.strip(),
                 description=details.pop('description', title.strip()), object=obj or '',
@@ -5505,7 +5608,21 @@ def build_html_data(all_findings, config_text, config_path, references=None,
                 impact=details.pop('impact', 'Impact depends on the deployment; review the finding in context.'),
                 recommendation=details.pop('recommendation', 'Review this finding and the domain technical reference before making changes.'),
                 cli=details.pop('cli', ''), guidance=cli_hint,
-                **details))
+                **details)
+            # Redact configuration-derived content, not fixed schema keys or enums.
+            # A password literally equal to "HIGH" must not corrupt severity counters.
+            for key, value in finding.items():
+                if key not in ('id', 'severity', 'domain'):
+                    finding[key] = redactor.clean(value)
+            yield finding
+
+
+def build_html_data(all_findings, config_text, config_path, references=None,
+                    coverage_notes=None, domain_status=None, redactor=None, stream=False):
+    redactor = redactor or ReportRedactor(config_text)
+    findings = iter_html_findings(all_findings, redactor)
+    if not stream:
+        findings = list(findings)
     summary = compute_summary(all_findings)
     domains = []
     for domain in dict.fromkeys(list(AUDIT_DOMAINS) + list(all_findings)):
@@ -5514,22 +5631,90 @@ def build_html_data(all_findings, config_text, config_path, references=None,
                         'status': (domain_status or {}).get(domain) or ('Findings detected' if sum(counts.values()) else
                                    'Audited; no findings (not a pass guarantee)')
                                   if counts is not None else 'Not selected'})
-    # Redact configuration-derived content, not fixed schema keys or enums.
-    # A password literally equal to "HIGH" must not corrupt severity counters.
-    sanitized = []
-    for finding in findings:
-        clean = {key: (value if key in ('id', 'severity', 'domain') else redactor.clean(value))
-                 for key, value in finding.items()}
-        sanitized.append(clean)
     return {'schema_version': 1, 'metadata': redactor.clean(detect_metadata(config_text, config_path)),
-            'summary': summary, 'findings': sanitized, 'domains': domains,
+            'summary': summary, 'findings': findings, 'domains': domains,
             'references': redactor.clean(references or {}), 'notes': redactor.clean(coverage_notes or [])}
 
 
+HTML_FINDING_FIELDS = ('id', 'severity', 'domain', 'title', 'description', 'object', 'vdom',
+                       'evidence', 'impact', 'recommendation', 'cli', 'guidance')
+# Columns whose string values repeat across findings: stored once in a table.
+HTML_INTERNED = ('severity', 'domain', 'description', 'vdom', 'evidence', 'impact',
+                 'recommendation', 'cli', 'guidance')
+HTML_REFERENCE_LIMIT = 1000000  # characters of each technical reference kept in the HTML
+
+
+def compact_html_data(data):
+    """Encode findings as rows plus a shared string table (schema 2).
+
+    At 20,000 policies the report holds ~300,000 findings whose default
+    impact/evidence/recommendation text is identical; repeating it per finding
+    made a 276 MB page. The browser rebuilds the same objects on load.
+    """
+    strings, index = [], {}
+    def intern(value):
+        if not isinstance(value, str):
+            return value if isinstance(value, (dict, list)) or value is None else intern(str(value))
+        pos = index.get(value)
+        if pos is None:
+            pos = index[value] = len(strings)
+            strings.append(value)
+        return pos
+    interned = {f for f in HTML_INTERNED}
+    rows = []
+    for finding in data['findings']:
+        row = []
+        for field in HTML_FINDING_FIELDS:
+            value = finding.get(field, '')
+            if field == 'description' and value == finding.get('title'):
+                value = None  # the browser shows the title
+            elif field in interned:
+                value = intern(value)
+            row.append(value)
+        extra = {k: v for k, v in finding.items() if k not in HTML_FINDING_FIELDS}
+        if extra:
+            row.append(extra)
+        rows.append(row)
+    references = {}
+    for name, text in data['references'].items():
+        if isinstance(text, str) and len(text) > HTML_REFERENCE_LIMIT:
+            text = (text[:HTML_REFERENCE_LIMIT] + '\n\n[... {:,} more characters not embedded in the HTML. '
+                    'The complete report is the file {} next to this page.]'.format(
+                        len(text) - HTML_REFERENCE_LIMIT, name))
+        references[name] = text
+    compact = dict(data, schema_version=2, findings=rows, references=references,
+                   finding_fields=list(HTML_FINDING_FIELDS), interned=list(HTML_INTERNED),
+                   strings=strings)
+    return compact
+
+
+def expand_html_data(compact):
+    """Inverse of compact_html_data (used by tests; the page does the same in JS)."""
+    if compact.get('schema_version') != 2:
+        return compact
+    fields, interned, strings = compact['finding_fields'], set(compact['interned']), compact['strings']
+    findings = []
+    for row in compact['findings']:
+        finding = {}
+        for field, value in zip(fields, row):
+            if field == 'description' and value is None:
+                value = row[fields.index('title')]
+            elif field in interned and isinstance(value, int) and not isinstance(value, bool):
+                value = strings[value]
+            finding[field] = value
+        if len(row) > len(fields):
+            finding.update(row[len(fields)])
+        findings.append(finding)
+    data = {k: v for k, v in compact.items() if k not in ('finding_fields', 'interned', 'strings')}
+    data.update(schema_version=1, findings=findings)
+    return data
+
+
 def generate_html_report(all_findings, config_text, config_path, out_path,
-                         references=None, coverage_notes=None, domain_status=None):
-    data = build_html_data(all_findings, config_text, config_path, references, coverage_notes, domain_status)
-    payload = json.dumps(data, ensure_ascii=True).replace('&', '\\u0026').replace('<', '\\u003c').replace('>', '\\u003e')
+                         references=None, coverage_notes=None, domain_status=None, redactor=None):
+    data = compact_html_data(build_html_data(all_findings, config_text, config_path, references,
+                                             coverage_notes, domain_status, redactor, stream=True))
+    payload = json.dumps(data, ensure_ascii=True, separators=(',', ':')).replace('&', '\\u0026').replace('<', '\\u003c').replace('>', '\\u003e')
     # Hash authorizes only our static program; configuration data cannot add code.
     import base64
     script_hash = base64.b64encode(hashlib.sha256(HTML_SCRIPT.encode()).digest()).decode()
@@ -5537,7 +5722,7 @@ def generate_html_report(all_findings, config_text, config_path, out_path,
     page = HTML_TEMPLATE.replace('<!--REPORT_DATA-->', payload).replace(
         '<!--REPORT_SCRIPT-->', HTML_SCRIPT).replace('<!--CSP-->', html.escape(csp, quote=True))
     Path(out_path).write_text(page, encoding='utf-8')
-    return data
+    return expand_html_data(data)
 
 
 HTML_TEMPLATE = r'''<!doctype html>
@@ -5696,13 +5881,27 @@ a{color:inherit}
 <section id="findings"><div class="section"><h2>Findings explorer</h2><span class="tag">CONFIGURATION EVIDENCE</span></div><div class="filters"><label>Search findings<input id="search" type="search" placeholder="Policy, object, keyword…"></label><label>Severity<select id="severity"><option value="">All severities</option><option>CRITICAL</option><option>HIGH</option><option>MEDIUM</option><option>INFO</option></select></label><label>Audit domain<select id="domain"><option value="">All audited domains</option></select></label><label>VDOM / scope<select id="vdom"><option value="">All scopes</option></select></label><label>Sort by<select id="sort"><option value="highest">Highest severity</option><option value="lowest">Lowest severity</option><option value="domain">Audit domain</option><option value="title">Finding title</option><option value="original">Original order</option></select></label></div><div class="resultbar"><span id="result-count" role="status" aria-live="polite"></span><button id="reset" type="button">Reset filters</button></div><div id="list"></div><button id="more" type="button">Load more findings</button><div id="empty" class="empty hidden">No findings match these filters. Try another keyword or reset filters.</div><div id="status" role="status" aria-live="polite"></div></section>
 <section id="coverage"><div class="section"><h2>Audit coverage</h2><small>No findings does not establish a passing check.</small></div><div id="coverage-list" class="coverage"></div></section>
 <section id="references"><div class="section"><h2>Technical references &amp; existing CLI guidance</h2></div><p class="muted">Original domain report content, retained in memory during this run. Examples may contain placeholders or require adaptation. Confirm syntax for the installed FortiOS release and review operational impact.</p><div id="reference-list"></div></section>
-<section id="details" class="panel" style="margin-top:25px"><h2>Assessment details</h2><dl id="metadata" class="metadata"></dl><div class="notice" id="notes"><p>Static configuration analysis cannot validate live reachability, effective identity-provider MFA, peer behavior, certificate trust chains, or operational state. Unselected domains are not assessed.</p><p>Risk is CRITICAL with any critical finding or score ≥ 50; HIGH ≥ 25; MEDIUM ≥ 10; otherwise LOW. LOW is a score classification, not a security guarantee.</p><p>Reports include sensitive network context. Protect them as confidential audit artifacts. Configured credential values are redacted from HTML; legacy TXT/JSON keep their existing confidentiality behavior.</p></div></section><footer class="footer"><span>FortiGate UTM Security Analyzer · Jafar Tavana</span><span>Local. Self-contained. Entirely offline.</span></footer>
+<section id="details" class="panel" style="margin-top:25px"><h2>Assessment details</h2><dl id="metadata" class="metadata"></dl><div class="notice" id="notes"><p>Static configuration analysis cannot validate live reachability, effective identity-provider MFA, peer behavior, certificate trust chains, or operational state. Unselected domains are not assessed.</p><p>Risk is CRITICAL with any critical finding or score ≥ 50; HIGH ≥ 25; MEDIUM ≥ 10; otherwise LOW. LOW is a score classification, not a security guarantee.</p><p>Reports include sensitive network context. Protect them as confidential audit artifacts. Configured credential values are redacted from this page, and from TXT/JSON reports unless --no-redact was used. Very long technical references are shortened here; the complete text is in the matching TXT file.</p></div></section><footer class="footer"><span>FortiGate UTM Security Analyzer · Jafar Tavana</span><span>Local. Self-contained. Entirely offline.</span></footer>
 <noscript><div class="notice">Enable JavaScript to explore this self-contained report. Existing TXT reports remain available without JavaScript.</div></noscript></main></div>
 <script id="report-data" type="application/json"><!--REPORT_DATA--></script><script><!--REPORT_SCRIPT--></script></body></html>'''
 
 HTML_SCRIPT = r'''"use strict";
 (() => {
   const report=JSON.parse(document.getElementById('report-data').textContent);
+  if(report.finding_fields){
+    const F=report.finding_fields, S=report.strings, I=new Set(report.interned), t=F.indexOf('title');
+    report.findings=report.findings.map(r=>{
+      const f={};
+      F.forEach((k,i)=>{
+        let v=r[i];
+        if(k==='description'&&v===null)v=r[t];
+        else if(I.has(k)&&typeof v==='number')v=S[v];
+        f[k]=v;
+      });
+      if(r.length>F.length)Object.assign(f,r[F.length]);
+      return f;
+    });
+  }
   const $=id=>document.getElementById(id), severities=['CRITICAL','HIGH','MEDIUM','INFO'], weights=[10,5,2,.5];
   const el=(tag,cls,text)=>{
     const n=document.createElement(tag);
@@ -6427,6 +6626,10 @@ Examples:
                         help="Audit a truncated or malformed config anyway (reports are marked INCOMPLETE)")
     if _policyaudit_cli is not None:
         _policyaudit_cli.add_arguments(parser, standalone=False)
+    parser.add_argument("--fail-on", choices=["critical", "high", "medium"], default=None,
+                        help="Exit with code 1 when a finding at or above this severity exists (for CI)")
+    parser.add_argument("--no-redact", action="store_true",
+                        help="Keep configured secret values in TXT/JSON reports (HTML is always redacted)")
     parser.add_argument("--all",   action="store_true", help="Run all audit modules")
 
     args = parser.parse_args()
@@ -6439,7 +6642,7 @@ Examples:
             setattr(args, attr, True)
 
     try:
-        cfg_text = read_config(args.config)
+        cfg_text, dropped_bytes, first_bad = read_config_checked(args.config)
     except OSError as exc:
         print(f"error: cannot read config '{args.config}': {exc.strerror or exc}", file=sys.stderr)
         sys.exit(2)
@@ -6452,6 +6655,10 @@ Examples:
     structural = [e for e in tree_errors if "unsupported configuration statement" not in e
                   and "assignment outside block" not in e]
     run_notes = []
+    if dropped_bytes:
+        run_notes.append(f"{dropped_bytes} byte(s) in the config are not valid UTF-8 and were ignored "
+                         f"(first at byte offset {first_bad}). Check that the backup is not damaged.")
+        print("WARNING: " + run_notes[-1], file=sys.stderr)
     if structural:
         if not args.allow_incomplete:
             print("error: the configuration is incomplete or malformed, so it was not audited:", file=sys.stderr)
@@ -6462,10 +6669,17 @@ Examples:
         run_notes.append("INCOMPLETE CONFIGURATION: " + "; ".join(structural[:5]) +
                          ". Findings may be wrong or missing.")
         print("WARNING: " + run_notes[-1], file=sys.stderr)
-    legacy_vdom = vdom_coverage_note(cfg_text)
-    if legacy_vdom:
-        run_notes.append(legacy_vdom)
-        print("WARNING: " + legacy_vdom, file=sys.stderr)
+    vdom_split = split_vdoms(cfg_text)
+    if vdom_split is not None:
+        names = ", ".join(vdom_split[1])
+        run_notes.append(f"Multi-VDOM config: legacy audit domains were run once for global settings "
+                         f"and separately for each VDOM ({names}). Findings are labelled with their VDOM.")
+        print("NOTE: " + run_notes[-1], file=sys.stderr)
+    else:
+        legacy_vdom = vdom_coverage_note(cfg_text)
+        if legacy_vdom:
+            run_notes.append(legacy_vdom)
+            print("WARNING: " + legacy_vdom, file=sys.stderr)
 
     out_dir = (Path(args.out_dir).expanduser() if args.out_dir is not None
                else Path(base).with_suffix(""))
@@ -6476,279 +6690,325 @@ Examples:
 
     references = {} if args.html else None
 
-    def out(suffix):
-        path = out_dir / f"{base}{suffix}"
-        return path if suffix == "_SUMMARY.txt" else ReportOutput(path, references)
+    # One redactor per run: building it parses the whole config.
+    _redactor_cache = []
+    def get_redactor():
+        if not _redactor_cache:
+            _redactor_cache.append(ReportRedactor(cfg_text))
+        return _redactor_cache[0]
+    text_redactor = None if args.no_redact else get_redactor()
+
+    def scoped_out(tag):
+        def out(suffix):
+            path = out_dir / f"{base}{tag}{suffix}"
+            return path if suffix == "_SUMMARY.txt" else ReportOutput(path, references, text_redactor)
+        return out
+    out = scoped_out("")
 
     print(f"[*] Parsing config: {args.config}")
 
-    policies       = parse_firewall_policies(cfg_text)
-    policies6      = parse_firewall_policies6(cfg_text)
-    ssl_profiles   = parse_ssl_profiles_v2(cfg_text)
-    av_profiles    = parse_av_profiles_v2(cfg_text)
-    ips_sensors    = parse_ips_sensors(cfg_text)
-    wf_profiles    = parse_wf_profiles(cfg_text)
-    app_profiles   = parse_app_profiles(cfg_text)
-    dns_profiles   = parse_dns_profiles(cfg_text)
-    waf_profiles   = parse_waf_profiles(cfg_text)
-    email_profiles = parse_email_profiles(cfg_text)
-    video_profiles = parse_video_profiles(cfg_text)
-    file_filter    = parse_file_filter(cfg_text)
-    vpatch_profs   = parse_virtual_patch(cfg_text)
-    ssh_filter_p   = parse_ssh_filter(cfg_text)
-    llm_profiles   = parse_llm_profiles(cfg_text)
-    admins         = parse_admins(cfg_text)
-    interfaces     = parse_interfaces(cfg_text)
-    local_in       = parse_local_in(cfg_text)
-    local_in6      = parse_local_in6(cfg_text)
-    global_cfg     = parse_system_global(cfg_text)
-    pw_policy_cfg  = parse_password_policy(cfg_text)
-    ssh_cfg        = parse_system_ssh(cfg_text)
-    ntp_cfg        = parse_ntp(cfg_text)
-    snmp_info      = parse_snmp_sysinfo(cfg_text)
-    snmp_comm      = parse_snmp_community(cfg_text)
-    snmp_users     = parse_snmp_user(cfg_text)
-    dns_cfg        = parse_system_dns(cfg_text)
-    csf_cfg        = parse_system_csf(cfg_text)
-    fips_cfg       = parse_system_fips(cfg_text)
-    ike_cfg        = parse_system_ike(cfg_text)
-    fg_cfg         = parse_system_fortiguard(cfg_text)
-    phase1         = parse_vpn_phase1(cfg_text)
-    phase2         = parse_vpn_phase2(cfg_text)
-    ha_cfg         = parse_ha(cfg_text)
-    ssl_vpn_cfg    = parse_ssl_vpn_settings(cfg_text)
-    ssl_vpn_portals= parse_ssl_vpn_portals(cfg_text)
-    fa1            = parse_log_fortianalyzer(cfg_text)
-    fa2            = parse_log_fortianalyzer2(cfg_text)
-    fa3            = parse_log_fortianalyzer3(cfg_text)
-    syslog1        = parse_log_syslogd(cfg_text)
-    syslog2        = parse_log_syslogd2(cfg_text)
-    syslog3        = parse_log_syslogd3(cfg_text)
-    syslog4        = parse_log_syslogd4(cfg_text)
-    log_cfg        = parse_log_setting(cfg_text)
-    evtfilter      = parse_log_eventfilter(cfg_text)
-    disk_cfg       = parse_log_disk_setting(cfg_text)
-    disk_filter    = parse_log_disk_filter(cfg_text)
-    dos_policies      = parse_dos_policy(cfg_text)
-    dos_policies_full = parse_dos_policy_full(cfg_text)
-    np_cfg            = parse_np_global(cfg_text)
-    res_limit         = parse_system_resource_limit(cfg_text)
-    global_dos        = parse_system_global_dos(cfg_text)
-    addr_objs         = parse_address_objects(cfg_text)
-    addr_groups       = parse_address_groups(cfg_text)
-    svc_custom        = parse_service_custom(cfg_text)
-    svc_groups        = parse_service_groups(cfg_text)
-    vip_objs          = parse_vip_objects(cfg_text)
-    vip_groups        = parse_vip_groups(cfg_text)
-    ip_pools          = parse_ip_pools(cfg_text)
-    schedules         = parse_schedules(cfg_text)
-    schedules_ot      = parse_schedules_onetime(cfg_text)
-    sdwan_cfg         = parse_sdwan(cfg_text)
-    local_certs       = parse_cert_local(cfg_text)
-    ca_certs          = parse_cert_ca(cfg_text)
-    remote_certs      = parse_cert_remote(cfg_text)
-    fabric_connectors = parse_fabric_connectors(cfg_text)
-    cloud_connectors  = parse_cloud_connectors(cfg_text)
-    ems_cfg           = parse_ems_settings(cfg_text)
-    ztna_cfg          = parse_ztna_settings(cfg_text)
-    sase_cfg          = parse_sase_connector(cfg_text)
+    def run_legacy(cfg_text, out, scope=None, scope_label=""):
+        """Run the original (block-based) audit domains on one config text.
 
-    print(f"[*] Parsed: {len(policies)} IPv4 policies, {len(policies6)} IPv6 policies, "
-          f"{len(ssl_profiles)} SSL profiles, {len(av_profiles)} AV profiles, "
-          f"{len(phase1)} VPN tunnels, {len(admins)} admins, {len(interfaces)} interfaces, "
-          f"{len(dos_policies_full)} DoS policies")
+        scope None    : single-VDOM config, every domain (original behaviour).
+        scope "global": global settings of a multi-VDOM config, run once.
+        scope "vdom"  : one VDOM's settings, with global settings prepended.
+        """
+        vd = scope in (None, "vdom")
+        gl = scope in (None, "global")
+        label = "" if scope is None else f" ({scope_label})"
+        policies       = parse_firewall_policies(cfg_text)
+        policies6      = parse_firewall_policies6(cfg_text)
+        ssl_profiles   = parse_ssl_profiles_v2(cfg_text)
+        av_profiles    = parse_av_profiles_v2(cfg_text)
+        ips_sensors    = parse_ips_sensors(cfg_text)
+        wf_profiles    = parse_wf_profiles(cfg_text)
+        app_profiles   = parse_app_profiles(cfg_text)
+        dns_profiles   = parse_dns_profiles(cfg_text)
+        waf_profiles   = parse_waf_profiles(cfg_text)
+        email_profiles = parse_email_profiles(cfg_text)
+        video_profiles = parse_video_profiles(cfg_text)
+        file_filter    = parse_file_filter(cfg_text)
+        vpatch_profs   = parse_virtual_patch(cfg_text)
+        ssh_filter_p   = parse_ssh_filter(cfg_text)
+        llm_profiles   = parse_llm_profiles(cfg_text)
+        admins         = parse_admins(cfg_text)
+        interfaces     = parse_interfaces(cfg_text)
+        local_in       = parse_local_in(cfg_text)
+        local_in6      = parse_local_in6(cfg_text)
+        global_cfg     = parse_system_global(cfg_text)
+        pw_policy_cfg  = parse_password_policy(cfg_text)
+        ssh_cfg        = parse_system_ssh(cfg_text)
+        ntp_cfg        = parse_ntp(cfg_text)
+        snmp_info      = parse_snmp_sysinfo(cfg_text)
+        snmp_comm      = parse_snmp_community(cfg_text)
+        snmp_users     = parse_snmp_user(cfg_text)
+        dns_cfg        = parse_system_dns(cfg_text)
+        csf_cfg        = parse_system_csf(cfg_text)
+        fips_cfg       = parse_system_fips(cfg_text)
+        ike_cfg        = parse_system_ike(cfg_text)
+        fg_cfg         = parse_system_fortiguard(cfg_text)
+        phase1         = parse_vpn_phase1(cfg_text)
+        phase2         = parse_vpn_phase2(cfg_text)
+        ha_cfg         = parse_ha(cfg_text)
+        ssl_vpn_cfg    = parse_ssl_vpn_settings(cfg_text)
+        ssl_vpn_portals= parse_ssl_vpn_portals(cfg_text)
+        fa1            = parse_log_fortianalyzer(cfg_text)
+        fa2            = parse_log_fortianalyzer2(cfg_text)
+        fa3            = parse_log_fortianalyzer3(cfg_text)
+        syslog1        = parse_log_syslogd(cfg_text)
+        syslog2        = parse_log_syslogd2(cfg_text)
+        syslog3        = parse_log_syslogd3(cfg_text)
+        syslog4        = parse_log_syslogd4(cfg_text)
+        log_cfg        = parse_log_setting(cfg_text)
+        evtfilter      = parse_log_eventfilter(cfg_text)
+        disk_cfg       = parse_log_disk_setting(cfg_text)
+        disk_filter    = parse_log_disk_filter(cfg_text)
+        dos_policies      = parse_dos_policy(cfg_text)
+        dos_policies_full = parse_dos_policy_full(cfg_text)
+        np_cfg            = parse_np_global(cfg_text)
+        res_limit         = parse_system_resource_limit(cfg_text)
+        global_dos        = parse_system_global_dos(cfg_text)
+        addr_objs         = parse_address_objects(cfg_text)
+        addr_groups       = parse_address_groups(cfg_text)
+        svc_custom        = parse_service_custom(cfg_text)
+        svc_groups        = parse_service_groups(cfg_text)
+        vip_objs          = parse_vip_objects(cfg_text)
+        vip_groups        = parse_vip_groups(cfg_text)
+        ip_pools          = parse_ip_pools(cfg_text)
+        schedules         = parse_schedules(cfg_text)
+        schedules_ot      = parse_schedules_onetime(cfg_text)
+        sdwan_cfg         = parse_sdwan(cfg_text)
+        local_certs       = parse_cert_local(cfg_text)
+        ca_certs          = parse_cert_ca(cfg_text)
+        remote_certs      = parse_cert_remote(cfg_text)
+        fabric_connectors = parse_fabric_connectors(cfg_text)
+        cloud_connectors  = parse_cloud_connectors(cfg_text)
+        ems_cfg           = parse_ems_settings(cfg_text)
+        ztna_cfg          = parse_ztna_settings(cfg_text)
+        sase_cfg          = parse_sase_connector(cfg_text)
 
-    all_findings: Dict[str, List[str]] = {}
+        print(f"[*] Parsed{label}: {len(policies)} IPv4 policies, {len(policies6)} IPv6 policies, "
+              f"{len(ssl_profiles)} SSL profiles, {len(av_profiles)} AV profiles, "
+              f"{len(phase1)} VPN tunnels, {len(admins)} admins, {len(interfaces)} interfaces, "
+              f"{len(dos_policies_full)} DoS policies")
 
-    if args.f:
-        p = out("_firewall_policy_report.txt")
-        generate_policy_report(policies, policies6, p)
-        print(f"[+] Firewall policy report     -> {p}")
-        all_findings["Firewall Policies"] = [fn for pol in policies+policies6
-                                              for fn in fw_policy_weaknesses(pol)]
+        all_findings: Dict[str, List[str]] = {}
 
-    if args.i:
-        p = out("_ssl_inspection_report.txt")
-        generate_ssl_report(ssl_profiles, p)
-        print(f"[+] SSL/SSH inspection report  -> {p}")
-        all_findings["SSL Inspection"] = [fn for prof in ssl_profiles
-                                           for fn in ssl_profile_weaknesses(prof)]
+        if args.s and scope == "vdom":
+            lf = [fn for l in local_in+local_in6 for fn in local_in_weaknesses(l)]
+            all_findings["Local-in"] = lf
+            p = out("_local_in_report.txt")
+            write_report(p, "FortiGate Local-in Policy Audit",
+                         [("Local-in policies", f"IPv4={len(local_in)}, IPv6={len(local_in6)}"),
+                          ("Findings", findings_block(lf))])
+            print(f"[+] Local-in report            -> {p}")
 
-    if args.av:
-        p = out("_antivirus_report.txt")
-        generate_av_report(av_profiles, p)
-        print(f"[+] Antivirus report           -> {p}")
-        all_findings["Antivirus Profiles"] = [fn for prof in av_profiles
-                                               for fn in av_profile_weaknesses(prof)]
+        if args.f and vd:
+            p = out("_firewall_policy_report.txt")
+            generate_policy_report(policies, policies6, p)
+            print(f"[+] Firewall policy report     -> {p}")
+            all_findings["Firewall Policies"] = [fn for pol in policies+policies6
+                                                  for fn in fw_policy_weaknesses(pol)]
 
-    if args.utm or any([args.ips, args.wf, args.app, args.dns, args.waf,
-                        args.email, args.video, args.file, args.vpatch, args.llm]):
-        p = out("_utm_profiles_report.txt")
-        generate_utm_profiles_report(ips_sensors, wf_profiles, app_profiles,
-                                      dns_profiles, waf_profiles, email_profiles,
-                                      video_profiles, file_filter, vpatch_profs,
-                                      parse_sctp_filter(cfg_text), ssh_filter_p,
-                                      llm_profiles, p)
-        print(f"[+] UTM profiles report        -> {p}")
-        all_findings["IPS Sensors"]    = [fn for s in ips_sensors    for fn in ips_sensor_weaknesses(s)]
-        all_findings["Web Filter"]     = [fn for s in wf_profiles    for fn in wf_profile_weaknesses(s)]
-        all_findings["App Control"]    = [fn for s in app_profiles   for fn in app_profile_weaknesses(s)]
-        all_findings["DNS Filter"]     = [fn for s in dns_profiles   for fn in dns_profile_weaknesses(s)]
-        all_findings["WAF Profiles"]   = [fn for s in waf_profiles   for fn in waf_profile_weaknesses(s)]
-        all_findings["Email Filter"]   = [fn for s in email_profiles for fn in email_profile_weaknesses(s)]
-        all_findings["Video Filter"]   = [fn for s in video_profiles for fn in video_profile_weaknesses(s)]
-        all_findings["File Filter"]    = [fn for s in file_filter    for fn in file_filter_weaknesses(s)]
-        all_findings["Virtual Patch"]  = [fn for s in vpatch_profs  for fn in virtual_patch_weaknesses(s)]
-        all_findings["LLM Profiles"]   = [fn for s in llm_profiles  for fn in llm_profile_weaknesses(s)]
+        if args.i and vd:
+            p = out("_ssl_inspection_report.txt")
+            generate_ssl_report(ssl_profiles, p)
+            print(f"[+] SSL/SSH inspection report  -> {p}")
+            all_findings["SSL Inspection"] = [fn for prof in ssl_profiles
+                                               for fn in ssl_profile_weaknesses(prof)]
 
-    if args.vpn:
-        p = out("_vpn_report.txt")
-        generate_vpn_report(phase1, phase2, p)
-        print(f"[+] VPN (IPsec) report         -> {p}")
-        all_findings["VPN Phase1"] = [fn for t in phase1 for fn in vpn_phase1_weaknesses(t)]
-        all_findings["VPN Phase2"] = [fn for t in phase2 for fn in vpn_phase2_weaknesses(t)]
+        if args.av and vd:
+            p = out("_antivirus_report.txt")
+            generate_av_report(av_profiles, p)
+            print(f"[+] Antivirus report           -> {p}")
+            all_findings["Antivirus Profiles"] = [fn for prof in av_profiles
+                                                   for fn in av_profile_weaknesses(prof)]
 
-    if args.sslvpn:
-        p = out("_sslvpn_report.txt")
-        generate_sslvpn_report(ssl_vpn_cfg, ssl_vpn_portals, p)
-        print(f"[+] SSL-VPN report             -> {p}")
-        all_findings["SSL-VPN"] = ssl_vpn_weaknesses(ssl_vpn_cfg)
-        all_findings["SSL-VPN Portals"] = [fn for pr in ssl_vpn_portals
-                                            for fn in ssl_vpn_portal_weaknesses(pr)]
+        if vd and (args.utm or any([args.ips, args.wf, args.app, args.dns, args.waf,
+                            args.email, args.video, args.file, args.vpatch, args.llm])):
+            p = out("_utm_profiles_report.txt")
+            generate_utm_profiles_report(ips_sensors, wf_profiles, app_profiles,
+                                          dns_profiles, waf_profiles, email_profiles,
+                                          video_profiles, file_filter, vpatch_profs,
+                                          parse_sctp_filter(cfg_text), ssh_filter_p,
+                                          llm_profiles, p)
+            print(f"[+] UTM profiles report        -> {p}")
+            all_findings["IPS Sensors"]    = [fn for s in ips_sensors    for fn in ips_sensor_weaknesses(s)]
+            all_findings["Web Filter"]     = [fn for s in wf_profiles    for fn in wf_profile_weaknesses(s)]
+            all_findings["App Control"]    = [fn for s in app_profiles   for fn in app_profile_weaknesses(s)]
+            all_findings["DNS Filter"]     = [fn for s in dns_profiles   for fn in dns_profile_weaknesses(s)]
+            all_findings["WAF Profiles"]   = [fn for s in waf_profiles   for fn in waf_profile_weaknesses(s)]
+            all_findings["Email Filter"]   = [fn for s in email_profiles for fn in email_profile_weaknesses(s)]
+            all_findings["Video Filter"]   = [fn for s in video_profiles for fn in video_profile_weaknesses(s)]
+            all_findings["File Filter"]    = [fn for s in file_filter    for fn in file_filter_weaknesses(s)]
+            all_findings["Virtual Patch"]  = [fn for s in vpatch_profs  for fn in virtual_patch_weaknesses(s)]
+            all_findings["LLM Profiles"]   = [fn for s in llm_profiles  for fn in llm_profile_weaknesses(s)]
 
-    if args.ha:
-        p = out("_ha_report.txt")
-        generate_ha_report(ha_cfg, p)
-        print(f"[+] HA report                  -> {p}")
-        all_findings["HA Config"] = ha_weaknesses(ha_cfg)
+        if args.vpn and vd:
+            p = out("_vpn_report.txt")
+            generate_vpn_report(phase1, phase2, p)
+            print(f"[+] VPN (IPsec) report         -> {p}")
+            all_findings["VPN Phase1"] = [fn for t in phase1 for fn in vpn_phase1_weaknesses(t)]
+            all_findings["VPN Phase2"] = [fn for t in phase2 for fn in vpn_phase2_weaknesses(t)]
 
-    if args.log:
-        p = out("_logging_report.txt")
-        generate_logging_report(fa1, fa2, fa3, syslog1, syslog2, syslog3, syslog4,
-                                 log_cfg, evtfilter, disk_cfg, disk_filter, p)
-        print(f"[+] Logging report             -> {p}")
-        all_findings["Logging"] = logging_weaknesses(
-            fa1, fa2, fa3, syslog1, syslog2, syslog3, syslog4,
-            log_cfg, evtfilter, disk_cfg, disk_filter)
+        if args.sslvpn and vd:
+            p = out("_sslvpn_report.txt")
+            generate_sslvpn_report(ssl_vpn_cfg, ssl_vpn_portals, p)
+            print(f"[+] SSL-VPN report             -> {p}")
+            all_findings["SSL-VPN"] = ssl_vpn_weaknesses(ssl_vpn_cfg)
+            all_findings["SSL-VPN Portals"] = [fn for pr in ssl_vpn_portals
+                                                for fn in ssl_vpn_portal_weaknesses(pr)]
 
-    if args.dos:
-        p = out("_dos_policy_report.txt")
-        generate_dos_report(dos_policies, p)
-        print(f"[+] DoS policy report          -> {p}")
-        findings_dos = [fn for dp in dos_policies for fn in dos_policy_weaknesses(dp)]
-        if not dos_policies:
-            findings_dos.append(f(M, "No DoS policies configured — no flood/anomaly protection rules active."))
-        all_findings["DoS Policies"] = findings_dos
+        if args.ha and gl:
+            p = out("_ha_report.txt")
+            generate_ha_report(ha_cfg, p)
+            print(f"[+] HA report                  -> {p}")
+            all_findings["HA Config"] = ha_weaknesses(ha_cfg)
 
-    if args.antidos:
-        p = out("_antidos_report.txt")
-        generate_antidos_report(
-            dos_policies_full, ips_sensors, interfaces,
-            local_in, local_in6, policies,
-            global_dos, res_limit, np_cfg, p
-        )
-        print(f"[+] Anti-DoS full audit report -> {p}")
-        # Collect all findings for summary
-        ad_f1 = antidos_policy_weaknesses(dos_policies_full, interfaces)
-        ad_f2 = antidos_ips_weaknesses(ips_sensors, policies)
-        ad_f3 = antidos_hardening_weaknesses(
-            interfaces, local_in, local_in6,
-            global_dos, res_limit, np_cfg, policies
-        )
-        all_findings["Anti-DoS Policies"]   = ad_f1
-        all_findings["Anti-DoS IPS"]        = ad_f2
-        all_findings["Anti-DoS Hardening"]  = ad_f3
-        assessment = antidos_score(ad_f1 + ad_f2 + ad_f3)
-        print(f"    DoS Protection Score: {assessment['score']}/10 — {assessment['grade']}")
+        if args.log and vd:
+            p = out("_logging_report.txt")
+            generate_logging_report(fa1, fa2, fa3, syslog1, syslog2, syslog3, syslog4,
+                                     log_cfg, evtfilter, disk_cfg, disk_filter, p)
+            print(f"[+] Logging report             -> {p}")
+            all_findings["Logging"] = logging_weaknesses(
+                fa1, fa2, fa3, syslog1, syslog2, syslog3, syslog4,
+                log_cfg, evtfilter, disk_cfg, disk_filter)
 
-    if args.s:
-        p = out("_system_report.txt")
-        generate_system_report(admins, interfaces, global_cfg, pw_policy_cfg, ssh_cfg,
-                                ntp_cfg, local_in, local_in6, snmp_info, snmp_comm,
-                                snmp_users, dns_cfg, csf_cfg, fips_cfg, ike_cfg,
-                                fg_cfg, p)
-        print(f"[+] System hardening report    -> {p}")
-        all_findings["Admin Accounts"]    = [fn for a in admins for fn in admin_weaknesses(a)]
-        all_findings["Interfaces"]        = [fn for i in interfaces for fn in interface_weaknesses(i)]
-        all_findings["Global Hardening"]  = global_hardening_weaknesses(global_cfg)
-        all_findings["Password Policy"]   = password_policy_weaknesses(pw_policy_cfg)
-        all_findings["SSH Config"]        = ssh_config_weaknesses(ssh_cfg)
-        all_findings["NTP"]               = ntp_weaknesses(ntp_cfg)
-        all_findings["Local-in"]          = [fn for l in local_in+local_in6
-                                              for fn in local_in_weaknesses(l)]
-        all_findings["SNMP"]              = (snmp_sysinfo_weaknesses(snmp_info) +
-                                             [fn for c in snmp_comm
-                                              for fn in snmp_community_weaknesses(c)] +
-                                             [fn for u in snmp_users
-                                              for fn in snmp_user_weaknesses(u)])
-        all_findings["System DNS"]        = dns_system_weaknesses(dns_cfg)
-        all_findings["IKE Global"]        = ike_global_weaknesses(ike_cfg)
-        all_findings["Security Fabric"]   = csf_weaknesses(csf_cfg)
-        all_findings["FIPS-CC"]           = fips_weaknesses(fips_cfg)
-        all_findings["FortiGuard"]        = fortiguard_weaknesses(fg_cfg)
+        if args.dos and vd:
+            p = out("_dos_policy_report.txt")
+            generate_dos_report(dos_policies, p)
+            print(f"[+] DoS policy report          -> {p}")
+            findings_dos = [fn for dp in dos_policies for fn in dos_policy_weaknesses(dp)]
+            if not dos_policies:
+                findings_dos.append(f(M, "No DoS policies configured — no flood/anomaly protection rules active."))
+            all_findings["DoS Policies"] = findings_dos
 
-    if args.intel:
-        p = out("_policy_intelligence_report.txt")
-        intel_finds = generate_policy_intelligence_report(policies, policies6, p)
-        print(f"[+] Policy intelligence report -> {p}")
-        all_findings["Policy Intelligence"] = intel_finds
+        if args.antidos and vd:
+            p = out("_antidos_report.txt")
+            generate_antidos_report(
+                dos_policies_full, ips_sensors, interfaces,
+                local_in, local_in6, policies,
+                global_dos, res_limit, np_cfg, p
+            )
+            print(f"[+] Anti-DoS full audit report -> {p}")
+            # Collect all findings for summary
+            ad_f1 = antidos_policy_weaknesses(dos_policies_full, interfaces)
+            ad_f2 = antidos_ips_weaknesses(ips_sensors, policies)
+            ad_f3 = antidos_hardening_weaknesses(
+                interfaces, local_in, local_in6,
+                global_dos, res_limit, np_cfg, policies
+            )
+            all_findings["Anti-DoS Policies"]   = ad_f1
+            all_findings["Anti-DoS IPS"]        = ad_f2
+            all_findings["Anti-DoS Hardening"]  = ad_f3
+            assessment = antidos_score(ad_f1 + ad_f2 + ad_f3)
+            print(f"    DoS Protection Score: {assessment['score']}/10 — {assessment['grade']}")
 
-    if args.unused:
-        p = out("_unused_objects_report.txt")
-        unused_finds = generate_unused_objects_report(
-            addr_objs, addr_groups, svc_custom, svc_groups,
-            vip_objs, vip_groups, ip_pools, schedules, schedules_ot,
-            policies, policies6, ssl_profiles, p
-        )
-        print(f"[+] Unused objects report      -> {p}")
-        all_findings["Unused Objects"] = unused_finds
+        if args.s and gl:
+            p = out("_system_report.txt")
+            generate_system_report(admins, interfaces, global_cfg, pw_policy_cfg, ssh_cfg,
+                                    ntp_cfg, local_in, local_in6, snmp_info, snmp_comm,
+                                    snmp_users, dns_cfg, csf_cfg, fips_cfg, ike_cfg,
+                                    fg_cfg, p)
+            print(f"[+] System hardening report    -> {p}")
+            all_findings["Admin Accounts"]    = [fn for a in admins for fn in admin_weaknesses(a)]
+            all_findings["Interfaces"]        = [fn for i in interfaces for fn in interface_weaknesses(i)]
+            all_findings["Global Hardening"]  = global_hardening_weaknesses(global_cfg)
+            all_findings["Password Policy"]   = password_policy_weaknesses(pw_policy_cfg)
+            all_findings["SSH Config"]        = ssh_config_weaknesses(ssh_cfg)
+            all_findings["NTP"]               = ntp_weaknesses(ntp_cfg)
+            all_findings["Local-in"]          = [fn for l in local_in+local_in6
+                                                  for fn in local_in_weaknesses(l)]
+            all_findings["SNMP"]              = (snmp_sysinfo_weaknesses(snmp_info) +
+                                                 [fn for c in snmp_comm
+                                                  for fn in snmp_community_weaknesses(c)] +
+                                                 [fn for u in snmp_users
+                                                  for fn in snmp_user_weaknesses(u)])
+            all_findings["System DNS"]        = dns_system_weaknesses(dns_cfg)
+            all_findings["IKE Global"]        = ike_global_weaknesses(ike_cfg)
+            all_findings["Security Fabric"]   = csf_weaknesses(csf_cfg)
+            all_findings["FIPS-CC"]           = fips_weaknesses(fips_cfg)
+            all_findings["FortiGuard"]        = fortiguard_weaknesses(fg_cfg)
 
-    if args.vip:
-        p = out("_vip_security_report.txt")
-        vip_finds = generate_vip_report(vip_objs, vip_groups, policies, p)
-        print(f"[+] VIP security report        -> {p}")
-        all_findings["VIP Security"] = vip_finds
+        if args.intel and vd:
+            p = out("_policy_intelligence_report.txt")
+            intel_finds = generate_policy_intelligence_report(policies, policies6, p)
+            print(f"[+] Policy intelligence report -> {p}")
+            all_findings["Policy Intelligence"] = intel_finds
 
-    if args.sdwan:
-        p = out("_sdwan_report.txt")
-        sdwan_finds = generate_sdwan_report(sdwan_cfg, p)
-        print(f"[+] SD-WAN report              -> {p}")
-        all_findings["SD-WAN"] = sdwan_finds
+        if args.unused and vd:
+            p = out("_unused_objects_report.txt")
+            unused_finds = generate_unused_objects_report(
+                addr_objs, addr_groups, svc_custom, svc_groups,
+                vip_objs, vip_groups, ip_pools, schedules, schedules_ot,
+                policies, policies6, ssl_profiles, p
+            )
+            print(f"[+] Unused objects report      -> {p}")
+            all_findings["Unused Objects"] = unused_finds
 
-    if args.iface:
-        p = out("_interface_exposure_report.txt")
-        iface_finds = generate_interface_exposure_report(interfaces, p)
-        print(f"[+] Interface exposure report  -> {p}")
-        all_findings["Interface Exposure"] = iface_finds
+        if args.vip and vd:
+            p = out("_vip_security_report.txt")
+            vip_finds = generate_vip_report(vip_objs, vip_groups, policies, p)
+            print(f"[+] VIP security report        -> {p}")
+            all_findings["VIP Security"] = vip_finds
 
-    if args.cert:
-        p = out("_certificate_report.txt")
-        cert_finds = generate_cert_report(local_certs, ca_certs, remote_certs, p)
-        print(f"[+] Certificate audit report   -> {p}")
-        all_findings["Certificates"] = cert_finds
+        if args.sdwan and vd:
+            p = out("_sdwan_report.txt")
+            sdwan_finds = generate_sdwan_report(sdwan_cfg, p)
+            print(f"[+] SD-WAN report              -> {p}")
+            all_findings["SD-WAN"] = sdwan_finds
 
-    if args.fabric:
-        p = out("_fabric_connector_report.txt")
-        fabric_finds = generate_fabric_connector_report(
-            fabric_connectors, cloud_connectors, ems_cfg,
-            ztna_cfg, sase_cfg, policies, p
-        )
-        print(f"[+] Fabric connector report    -> {p}")
-        all_findings["Fabric Connectors"] = fabric_finds
+        if args.iface and gl:
+            p = out("_interface_exposure_report.txt")
+            iface_finds = generate_interface_exposure_report(interfaces, p)
+            print(f"[+] Interface exposure report  -> {p}")
+            all_findings["Interface Exposure"] = iface_finds
 
-    if args.ai:
-        p = out("_ai_llm_audit_report.txt")
-        ai_finds = generate_ai_audit_report(
-            llm_profiles, app_profiles, policies,
-            wf_profiles, cfg_text, p
-        )
-        print(f"[+] AI/LLM audit report        -> {p}")
-        all_findings["AI/LLM Security"] = ai_finds
+        if args.cert and vd:
+            p = out("_certificate_report.txt")
+            cert_finds = generate_cert_report(local_certs, ca_certs, remote_certs, p)
+            print(f"[+] Certificate audit report   -> {p}")
+            all_findings["Certificates"] = cert_finds
 
-    if args.s:
-        # Enhanced local-in within system report
-        elip_finds = enhanced_local_in_weaknesses(local_in, local_in6, interfaces)
-        all_findings["Enhanced Local-in"] = elip_finds
+        if args.fabric and vd:
+            p = out("_fabric_connector_report.txt")
+            fabric_finds = generate_fabric_connector_report(
+                fabric_connectors, cloud_connectors, ems_cfg,
+                ztna_cfg, sase_cfg, policies, p
+            )
+            print(f"[+] Fabric connector report    -> {p}")
+            all_findings["Fabric Connectors"] = fabric_finds
+
+        if args.ai and vd:
+            p = out("_ai_llm_audit_report.txt")
+            ai_finds = generate_ai_audit_report(
+                llm_profiles, app_profiles, policies,
+                wf_profiles, cfg_text, p
+            )
+            print(f"[+] AI/LLM audit report        -> {p}")
+            all_findings["AI/LLM Security"] = ai_finds
+
+        if args.s and vd:
+            # Enhanced local-in within system report
+            elip_finds = enhanced_local_in_weaknesses(local_in, local_in6, interfaces)
+            all_findings["Enhanced Local-in"] = elip_finds
+        return all_findings
+
+    if vdom_split is None:
+        all_findings = run_legacy(cfg_text, out)
+    else:
+        global_text, vdom_texts = vdom_split
+        all_findings = {}
+        def merge(found, vdom):
+            for domain, items in found.items():
+                all_findings.setdefault(domain, []).extend(label_vdom(fn, vdom) for fn in items)
+        merge(run_legacy(global_text, scoped_out("_global"), "global", "global"), "global")
+        for name, text in vdom_texts.items():
+            slug = re.sub(r'[^A-Za-z0-9._-]+', '_', name) or "vdom"
+            # VDOM blocks first: legacy parsers read the first matching block, so a
+            # VDOM's own settings win over a same-named global block.
+            merge(run_legacy(text + "\n" + global_text, scoped_out("_vdom-" + slug), "vdom", "VDOM " + name), name)
 
     selected = []
     if args.bgp:
@@ -6765,7 +7025,7 @@ Examples:
         all_findings[domain] = findings
         slug = domain.lower().replace(' ', '_')
         p = out('_' + slug + '_report.txt')
-        safe = ReportRedactor(cfg_text)
+        safe = get_redactor()
         sections = [('Scope', statuses[domain]), ('Limitations', '\n'.join(coverage_notes))]
         for finding in findings:
             detail = getattr(finding, 'details', {})
@@ -6775,7 +7035,7 @@ Examples:
                              ('\nCLI:\n' + detail['cli'] if detail.get('cli') else '\nNo exact CLI supplied; coordinate version-specific changes.')))
         write_report(p, 'FortiGate ' + domain + ' Audit', [(safe.text(h), safe.text(c)) for h, c in sections])
         print(f"[+] {domain:27} -> {p}")
-    if re.search(r'^\s*config vdom\s*$', cfg_text, re.M) and not coverage_notes:
+    if vdom_split is None and re.search(r'^\s*config vdom\s*$', cfg_text, re.M) and not coverage_notes:
         coverage_notes.append('Legacy audit domains use the first matching block. Complete multi-VDOM coverage is unavailable; new BGP/authentication and policy-analysis (-pa) checks support explicit VDOM scopes.')
 
     if args.pa:
@@ -6794,6 +7054,9 @@ Examples:
             p.write_text(_pa_report.render_text(pa_result, args.config))
             pj = out_dir / f"{base}_policy_analysis.json"
             _pa_report.write_json(pa_result, args.config, pj)
+            if text_redactor is not None:
+                pj.write_text(json.dumps(text_redactor.clean(json.loads(pj.read_text(encoding="utf-8"))),
+                                         indent=2, ensure_ascii=False), encoding="utf-8")
             print(f"[+] Policy analysis report     -> {p}")
             print(f"[+] Policy analysis JSON       -> {pj}")
             all_findings["Policy Analysis"] = [
@@ -6807,12 +7070,13 @@ Examples:
 
     if args.html:
         p = out_dir / f"{base}_REPORT.html"
-        generate_html_report(all_findings, cfg_text, args.config, p, references, coverage_notes, statuses)
+        generate_html_report(all_findings, cfg_text, args.config, p, references, coverage_notes, statuses,
+                             get_redactor())
         print(f"[+] Offline HTML dashboard     -> {p}")
 
     if args.summary and all_findings:
         p = out("_SUMMARY.txt")
-        summary = generate_summary(all_findings, args.config, p, run_notes)
+        summary = generate_summary(all_findings, args.config, p, run_notes, text_redactor)
         print(f"[+] Executive summary          -> {p}")
         print(f"[+] Summary JSON               -> {p.with_suffix('.json')}")
         print(f"\n    Risk Rating : {summary['risk']}   Score : {summary['score']}")
@@ -6828,6 +7092,14 @@ Examples:
                 args.fabric, args.ai, args.s, args.bgp, args.auth, args.radius, args.ldap, args.saml, args.mfa,
                 args.pa]):
         print("[!] No audit flags specified. Use --all for everything, or --help for options.")
+
+    if args.fail_on:
+        order = {"critical": (C,), "high": (C, H), "medium": (C, H, M)}[args.fail_on]
+        counts = compute_summary(all_findings)["counts"]
+        hits = sum(counts[s] for s in order)
+        if hits:
+            print(f"[!] --fail-on {args.fail_on}: {hits} finding(s) at or above that severity", file=sys.stderr)
+            sys.exit(1)
 
 
 if __name__ == "__main__":
