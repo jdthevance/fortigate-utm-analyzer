@@ -18,6 +18,26 @@
 
 ---
 
+## What's new: multi-VDOM coverage, redacted reports, smaller HTML (Phase 0)
+
+```bash
+python3 utm.py -c firewall.conf --all --summary --fail-on high   # exit 1 on HIGH or CRITICAL
+python3 utm.py -c firewall.conf --all --no-redact                # keep secret values in TXT/JSON
+```
+
+- **Every VDOM is audited.** On a multi-VDOM backup the original audit domains run once on the global settings and separately on each VDOM. Findings are labelled `[VDOM name]`, the HTML VDOM filter lists each one, and per-VDOM reports are written as `<file>_vdom-<name>_*.txt` and `<file>_global_*.txt`. Single-VDOM backups produce the same files as before.
+- **TXT and JSON reports are redacted** by default, like the HTML report: configured passwords, PSKs, keys, tokens and SNMP communities become `[REDACTED]`. Use `--no-redact` for internal working copies.
+- **`--fail-on critical|high|medium`** on `utm.py`, with the same exit codes as `policyaudit` and `fwbaudit`: `0` finished, `1` threshold met, `2` input problem.
+- **Damaged backups are reported.** Bytes that are not valid UTF-8 are counted and shown in the console and the report notes, instead of being dropped silently.
+- **Much smaller HTML report.** Repeated text is stored once (report data schema 2) and very long technical references are shortened in the page; the full text stays in the TXT files. With `--all --html` on generated configs:
+
+| Policies | Time | Peak memory | HTML report |
+| --- | --- | --- | --- |
+| 5,000 | 6.6 s → 4.3 s | 637 MB → 309 MB | 67 MB → 14 MB |
+| 20,000 | 35.6 s → 25.1 s | 2.3 GB → 0.94 GB | 276 MB → 54 MB |
+
+A 5,000-policy end-to-end run is now part of the test suite (`tests/test_scale.py`) with limits on time, memory and report size.
+
 ## What's new: FortiWeb analyzer and FortiGate cross-check (`fwb.py`)
 
 A separate tool for **FortiWeb 8.0** now lives in `fwbaudit/`. It audits a FortiWeb backup across system and admin access, server policies and pools, TLS and certificates, attack signatures, every protection feature (bot, DoS, API, ML, input rules and the rest), real client IP handling and logging. Given the FortiGate backup as well, it checks how the two appliances are connected: traffic that skips the WAF, FortiGate NAT hiding client addresses, spoofable X-Forwarded-For, the FortiWeb admin login exposed through a VIP, TLS gaps, and logging and time that don't line up.
@@ -43,7 +63,7 @@ python3 -m policyaudit -c firewall.conf --fail-on high    # standalone, CI-frien
 
 It reports exact shadowing separately from partial overlap, duplicates and near-duplicates, redundant rules, inappropriate trust relationships (for example Guest Wi-Fi reaching internal networks), overly permissive objects (including names that secretly mean "all"), excessive service exposure, unrestricted internet access, missing UTM inspection, missing logging, unused policies, ordering suggestions and a per-policy exposure score. Removal advice is never given as a bare instruction: it is marked **VALIDATED**, **UNVALIDATED** or **BLOCKED** after checking dependencies (VIPs, IP pools, VPN, identity rules) and imported hit counts. Full guide: [docs/POLICY_ANALYSIS.md](docs/POLICY_ANALYSIS.md).
 
-Fixes in the same release: quoted multi-value fields (`set srcaddr "a" "b"`) no longer make used objects look unused; the shadowed-policy check is linear (5,000 policies in milliseconds instead of ~15 s); a truncated or malformed config now stops with exit code 2 instead of producing a full scored report (use `--allow-incomplete` to audit it anyway, marked INCOMPLETE); multi-VDOM backups print a warning that legacy domains only read the first VDOM; a missing config file gives a one-line error instead of a traceback.
+Fixes in the same release: quoted multi-value fields (`set srcaddr "a" "b"`) no longer make used objects look unused; the shadowed-policy check is linear (5,000 policies in milliseconds instead of ~15 s); a truncated or malformed config now stops with exit code 2 instead of producing a full scored report (use `--allow-incomplete` to audit it anyway, marked INCOMPLETE); multi-VDOM backups print a warning that legacy domains only read the first VDOM (since replaced by full per-VDOM coverage, above); a missing config file gives a one-line error instead of a traceback.
 
 ## What's new in 4.1.0
 
@@ -57,9 +77,9 @@ python3 utm.py -c firewall.conf -bgp -auth --summary --html
 
 Open `<input-basename>_REPORT.html` directly in a current browser. It includes risk cards, three chart views, search, combined severity/domain/scope filters, sorting, expandable evidence and remediation, copy controls, dark/light modes and print/PDF styling. No third-party Python package, remote font, CDN, JavaScript library or build step is required. `--html` is explicit opt-in; it does not silently change which domains run.
 
-New BGP, RADIUS, LDAP and SAML checks use explicit VDOM scopes. Administrator MFA distinguishes potentially delegated external authentication from missing local MFA, and explicit modern SSH/TLS settings have additional checks. **Legacy audit domains still have incomplete multi-VDOM coverage.** Version-dependent omitted values remain unknown in new checks. A report with no findings is not a passing security certification.
+New BGP, RADIUS, LDAP and SAML checks use explicit VDOM scopes. Administrator MFA distinguishes potentially delegated external authentication from missing local MFA, and explicit modern SSH/TLS settings have additional checks. Legacy audit domains now run per VDOM (see the Phase 0 notes above). Version-dependent omitted values remain unknown in new checks. A report with no findings is not a passing security certification.
 
-Existing flags and TXT/JSON schemas remain available. `--all` includes the new domains, so it adds report files/domain keys. With `-pa` included, the sample gives **324 findings, score 920.0** (310 / 876.5 without `-pa`). Configured credential values are redacted from HTML; arbitrary free text and legacy TXT/JSON still require confidentiality review.
+Existing flags and TXT/JSON schemas remain available. `--all` includes the new domains, so it adds report files/domain keys. With `-pa` included, the sample gives **324 findings, score 920.0** (310 / 876.5 without `-pa`). Configured credential values are redacted from HTML and, by default, from TXT/JSON; arbitrary free text still requires confidentiality review.
 
 See [dashboard usage, complete new check inventory, limitations, compatibility and syntax references](docs/HTML_AND_AUDITS.md). Run tests with `python3 -m unittest discover -s tests -v`. Python 3.8/3.11/3.14 CI is configured; real-browser visual/interaction validation remains outstanding.
 
@@ -774,7 +794,7 @@ for section, sc in data["summary"]["by_section"].items():
 - [ ] HTML report with color-coded severity dashboard and charts
 - [ ] BGP security audit (route filtering, prefix limits, MD5 auth, max-prefix)
 - [ ] FortiOS version detection → version-conditional check logic
-- [ ] VDOM-aware parsing (per-VDOM config sections + global section)
+- [x] VDOM-aware parsing (per-VDOM config sections + global section)
 - [ ] Config diff mode: compare two backups, report changed settings and new risks
 - [ ] CSV/Excel export for enterprise audit reporting
 - [ ] RADIUS / LDAP / SAML authentication server hardening
