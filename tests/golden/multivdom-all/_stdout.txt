@@ -51,5 +51,5 @@
 [+] Executive summary          -> <OUT>/multi_vdom.conf_SUMMARY.txt
 [+] Summary JSON               -> <OUT>/multi_vdom.conf_SUMMARY.json
 
-    Risk Rating : CRITICAL   Score : 1233.5
-    CRITICAL: 23  HIGH: 120  MEDIUM: 157  INFO: 179
+    Risk Rating : CRITICAL   Score : 1213.5
+    CRITICAL: 21  HIGH: 120  MEDIUM: 157  INFO: 179

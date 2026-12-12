@@ -1,13 +1,13 @@
 {
   "summary": {
     "counts": {
-      "CRITICAL": 23,
+      "CRITICAL": 21,
       "HIGH": 120,
       "MEDIUM": 157,
       "INFO": 179
     },
-    "total": 479,
-    "score": 1233.5,
+    "total": 477,
+    "score": 1213.5,
     "risk": "CRITICAL",
     "by_section": {
       "HA Config": {
@@ -245,7 +245,7 @@
         "INFO": 5
       },
       "VIP Security": {
-        "CRITICAL": 4,
+        "CRITICAL": 2,
         "HIGH": 0,
         "MEDIUM": 6,
         "INFO": 3
@@ -783,11 +783,9 @@
       "MEDIUM: [VDOM root] VIP 'RDP-Server': no src-filter configured \u2014 ALL internet IPs can attempt to reach the mapped destination (192.168.1.100). Add src-filter to restrict to known source IPs where possible. CLI: edit vip \u2192 set src-filter <ip-range>",
       "INFO: [VDOM root] VIP 'RDP-Server': no comment \u2014 document the purpose of this port-forward.",
       "CRITICAL: [VDOM root] VIP 'RDP-Server': exposes RDP (port 3389) from internet \u2192 192.168.1.100. RDP exposed to internet \u2014 BlueKeep/credential brute-force. Use VPN instead.",
-      "CRITICAL: [VDOM root] VIP 'RDP-Server': exposes RDP (port 3389) from internet \u2192 192.168.1.100. RDP exposed to internet \u2014 BlueKeep/credential brute-force. Use VPN instead.",
       "MEDIUM: [VDOM root] VIP 'SMB-Server': not referenced in any firewall policy \u2014 port-forward is defined but no policy permits traffic to it. Verify if this VIP is intentionally inactive or is an orphan.",
       "MEDIUM: [VDOM root] VIP 'SMB-Server': no src-filter configured \u2014 ALL internet IPs can attempt to reach the mapped destination (192.168.1.101). Add src-filter to restrict to known source IPs where possible. CLI: edit vip \u2192 set src-filter <ip-range>",
       "INFO: [VDOM root] VIP 'SMB-Server': no comment \u2014 document the purpose of this port-forward.",
-      "CRITICAL: [VDOM root] VIP 'SMB-Server': exposes SMB (port 445) from internet \u2192 192.168.1.101. SMB/CIFS exposed to internet \u2014 EternalBlue/ransomware risk. Remove immediately.",
       "CRITICAL: [VDOM root] VIP 'SMB-Server': exposes SMB (port 445) from internet \u2192 192.168.1.101. SMB/CIFS exposed to internet \u2014 EternalBlue/ransomware risk. Remove immediately.",
       "MEDIUM: [VDOM root] VIP 'Unused-VIP': not referenced in any firewall policy \u2014 port-forward is defined but no policy permits traffic to it. Verify if this VIP is intentionally inactive or is an orphan.",
       "MEDIUM: [VDOM root] VIP 'Unused-VIP': no src-filter configured \u2014 ALL internet IPs can attempt to reach the mapped destination (192.168.1.200). Add src-filter to restrict to known source IPs where possible. CLI: edit vip \u2192 set src-filter <ip-range>",

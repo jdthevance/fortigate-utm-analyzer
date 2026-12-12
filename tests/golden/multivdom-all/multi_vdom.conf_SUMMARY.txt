@@ -5,10 +5,10 @@
 ================================================================================
   Config file  : <TMP>/multi_vdom.conf
   Risk Rating  : CRITICAL
-  Risk Score   : 1233.5  (CRITICAL×10 + HIGH×5 + MEDIUM×2 + INFO×0.5)
-  Total Findings: 479
+  Risk Score   : 1213.5  (CRITICAL×10 + HIGH×5 + MEDIUM×2 + INFO×0.5)
+  Total Findings: 477
 
-  CRITICAL       23
+  CRITICAL       21
   HIGH          120
   MEDIUM        157
   INFO          179
@@ -54,7 +54,7 @@
   Security Fabric                         0     0     0     1      1
   System DNS                              0     0     2     2      4
   Unused Objects                          0     0     3     5      8
-  VIP Security                            4     0     6     3     13
+  VIP Security                            2     0     6     3     11
   VPN Phase1                              0     7     4     1     12
   VPN Phase2                              0     4     1     0      5
   Web Filter                              0     0     4     2      6
@@ -205,8 +205,6 @@
   [SSL-VPN                       ]  HIGH: [VDOM root] SSL-VPN: idle timeout 0 — sessions never timeout.
   [SSL-VPN Portals               ]  HIGH: [VDOM root] SSL-VPN portal 'full-access': split tunneling enabled — non-VPN traffic bypasses FortiGate entirely.
   [VIP Security                  ]  CRITICAL: [VDOM root] VIP 'RDP-Server': exposes RDP (port 3389) from internet → 192.168.1.100. RDP exposed to internet — BlueKeep/credential brute-force. Use VPN instead.
-  [VIP Security                  ]  CRITICAL: [VDOM root] VIP 'RDP-Server': exposes RDP (port 3389) from internet → 192.168.1.100. RDP exposed to internet — BlueKeep/credential brute-force. Use VPN instead.
-  [VIP Security                  ]  CRITICAL: [VDOM root] VIP 'SMB-Server': exposes SMB (port 445) from internet → 192.168.1.101. SMB/CIFS exposed to internet — EternalBlue/ransomware risk. Remove immediately.
   [VIP Security                  ]  CRITICAL: [VDOM root] VIP 'SMB-Server': exposes SMB (port 445) from internet → 192.168.1.101. SMB/CIFS exposed to internet — EternalBlue/ransomware risk. Remove immediately.
   [VPN Phase1                    ]  HIGH: [VDOM root] VPN 'vpn-to-branch': IKEv1 aggressive mode — PSK hash sent in cleartext, offline cracking possible.
   [VPN Phase1                    ]  HIGH: [VDOM root] VPN 'vpn-to-branch': weak algorithm 'DES' in IKE proposal — use AES256/SHA256+.

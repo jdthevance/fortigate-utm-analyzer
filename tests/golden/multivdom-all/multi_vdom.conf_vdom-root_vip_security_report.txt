@@ -24,7 +24,6 @@
   🟡 [MEDIUM] VIP 'RDP-Server': no src-filter configured — ALL internet IPs can attempt to reach the mapped destination (192.168.1.100). Add src-filter to restrict to known source IPs where possible. CLI: edit vip → set src-filter <ip-range>
   🔵 [INFO] VIP 'RDP-Server': no comment — document the purpose of this port-forward.
   🔴 [CRITICAL] VIP 'RDP-Server': exposes RDP (port 3389) from internet → 192.168.1.100. RDP exposed to internet — BlueKeep/credential brute-force. Use VPN instead.
-  🔴 [CRITICAL] VIP 'RDP-Server': exposes RDP (port 3389) from internet → 192.168.1.100. RDP exposed to internet — BlueKeep/credential brute-force. Use VPN instead.
 
 ────────────────────────────────────────────────────────────────────────────────
 +-----------------------------------------------------------+
@@ -45,7 +44,6 @@
   🟡 [MEDIUM] VIP 'SMB-Server': not referenced in any firewall policy — port-forward is defined but no policy permits traffic to it. Verify if this VIP is intentionally inactive or is an orphan.
   🟡 [MEDIUM] VIP 'SMB-Server': no src-filter configured — ALL internet IPs can attempt to reach the mapped destination (192.168.1.101). Add src-filter to restrict to known source IPs where possible. CLI: edit vip → set src-filter <ip-range>
   🔵 [INFO] VIP 'SMB-Server': no comment — document the purpose of this port-forward.
-  🔴 [CRITICAL] VIP 'SMB-Server': exposes SMB (port 445) from internet → 192.168.1.101. SMB/CIFS exposed to internet — EternalBlue/ransomware risk. Remove immediately.
   🔴 [CRITICAL] VIP 'SMB-Server': exposes SMB (port 445) from internet → 192.168.1.101. SMB/CIFS exposed to internet — EternalBlue/ransomware risk. Remove immediately.
 
 ────────────────────────────────────────────────────────────────────────────────
@@ -71,8 +69,6 @@
 ────────────────────────────────────────────────────────────────────────────────
   🔴 CRITICAL VIP EXPOSURES (remediate immediately):
   • VIP 'RDP-Server': exposes RDP (port 3389) from internet → 192.168.1.100. RDP exposed to internet — BlueKeep/credential brute-force. Use VPN instead.
-  • VIP 'RDP-Server': exposes RDP (port 3389) from internet → 192.168.1.100. RDP exposed to internet — BlueKeep/credential brute-force. Use VPN instead.
-  • VIP 'SMB-Server': exposes SMB (port 445) from internet → 192.168.1.101. SMB/CIFS exposed to internet — EternalBlue/ransomware risk. Remove immediately.
   • VIP 'SMB-Server': exposes SMB (port 445) from internet → 192.168.1.101. SMB/CIFS exposed to internet — EternalBlue/ransomware risk. Remove immediately.
 
   For each critical VIP, consider:

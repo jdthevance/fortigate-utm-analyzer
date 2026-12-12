@@ -29,5 +29,5 @@
 [+] Executive summary          -> <OUT>/sample_config.conf_SUMMARY.txt
 [+] Summary JSON               -> <OUT>/sample_config.conf_SUMMARY.json
 
-    Risk Rating : CRITICAL   Score : 920.0
-    CRITICAL: 22  HIGH: 83  MEDIUM: 117  INFO: 102
+    Risk Rating : CRITICAL   Score : 900.0
+    CRITICAL: 20  HIGH: 83  MEDIUM: 117  INFO: 102

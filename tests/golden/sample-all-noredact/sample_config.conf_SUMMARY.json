@@ -1,13 +1,13 @@
 {
   "summary": {
     "counts": {
-      "CRITICAL": 22,
+      "CRITICAL": 20,
       "HIGH": 83,
       "MEDIUM": 117,
       "INFO": 102
     },
-    "total": 324,
-    "score": 920.0,
+    "total": 322,
+    "score": 900.0,
     "risk": "CRITICAL",
     "by_section": {
       "Firewall Policies": {
@@ -239,7 +239,7 @@
         "INFO": 5
       },
       "VIP Security": {
-        "CRITICAL": 4,
+        "CRITICAL": 2,
         "HIGH": 0,
         "MEDIUM": 6,
         "INFO": 3
@@ -651,11 +651,9 @@
       "MEDIUM: VIP 'RDP-Server': no src-filter configured \u2014 ALL internet IPs can attempt to reach the mapped destination (192.168.1.100). Add src-filter to restrict to known source IPs where possible. CLI: edit vip \u2192 set src-filter <ip-range>",
       "INFO: VIP 'RDP-Server': no comment \u2014 document the purpose of this port-forward.",
       "CRITICAL: VIP 'RDP-Server': exposes RDP (port 3389) from internet \u2192 192.168.1.100. RDP exposed to internet \u2014 BlueKeep/credential brute-force. Use VPN instead.",
-      "CRITICAL: VIP 'RDP-Server': exposes RDP (port 3389) from internet \u2192 192.168.1.100. RDP exposed to internet \u2014 BlueKeep/credential brute-force. Use VPN instead.",
       "MEDIUM: VIP 'SMB-Server': not referenced in any firewall policy \u2014 port-forward is defined but no policy permits traffic to it. Verify if this VIP is intentionally inactive or is an orphan.",
       "MEDIUM: VIP 'SMB-Server': no src-filter configured \u2014 ALL internet IPs can attempt to reach the mapped destination (192.168.1.101). Add src-filter to restrict to known source IPs where possible. CLI: edit vip \u2192 set src-filter <ip-range>",
       "INFO: VIP 'SMB-Server': no comment \u2014 document the purpose of this port-forward.",
-      "CRITICAL: VIP 'SMB-Server': exposes SMB (port 445) from internet \u2192 192.168.1.101. SMB/CIFS exposed to internet \u2014 EternalBlue/ransomware risk. Remove immediately.",
       "CRITICAL: VIP 'SMB-Server': exposes SMB (port 445) from internet \u2192 192.168.1.101. SMB/CIFS exposed to internet \u2014 EternalBlue/ransomware risk. Remove immediately.",
       "MEDIUM: VIP 'Unused-VIP': not referenced in any firewall policy \u2014 port-forward is defined but no policy permits traffic to it. Verify if this VIP is intentionally inactive or is an orphan.",
       "MEDIUM: VIP 'Unused-VIP': no src-filter configured \u2014 ALL internet IPs can attempt to reach the mapped destination (192.168.1.200). Add src-filter to restrict to known source IPs where possible. CLI: edit vip \u2192 set src-filter <ip-range>",

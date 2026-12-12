@@ -36,9 +36,10 @@ optional extras.
    (rule ID, severity, VDOM, object, evidence, controls, fingerprint).
    `utm.py --findings-json` writes them. Legacy audit domains without rule
    IDs report `LEGACY.<DOMAIN>` until the rule catalogue (step 2).
-4. **Fingerprints identify a problem on an object**, not its wording, so runs
-   can be compared and waivers matched. Where a legacy domain does not name
-   the object, repeats are numbered and marked `evidence.object_unknown`.
+4. **Fingerprints identify a problem on an object**, so runs can be compared
+   and waivers matched. Legacy (`LEGACY.*`) findings also include their
+   title until they get rule IDs. Any remaining exact repeats are numbered
+   and marked `evidence.object_unknown`.
 5. **Vendor-neutral checks read only `analyzer.model`.** Vendor vocabulary is
    mapped to a small fixed vocabulary; anything else stays in
    `vendor_settings`.
@@ -62,8 +63,10 @@ optional extras.
 - [x] `analyzer` package; one parser (utm.py's tree parser and ~70 text scans replaced)
 - [x] Typed findings, `--findings-json`
 - [x] Vendor-neutral model and FortiGate adapter
-- [ ] Legacy audit domains attach `object` (and VDOM) to every finding — fixes
-      the `object_unknown` repeats; intentional golden diff (HTML `object` field)
+- [x] Legacy audit domains name the object of every finding (`object`,
+      `object_type`); only VDOM- or device-wide statements have none
+      (about 7% on the sample). Fixed the VIP check reporting equal
+      ext/mapped ports twice.
 - [ ] Remaining custom text parsers in utm.py (SSL/AV v2, DoS, SD-WAN,
       certificates, NTP servers, IPS anomalies) read the parse tree
 - [ ] Global-vs-VDOM split done on the tree instead of `split_vdoms()` text,
