@@ -204,6 +204,14 @@ def scan_flat_block(text: str, block_name: str) -> Dict[str, Any]:
     return cfg
 
 def extract_nested_block(text: str, outer: str, inner: str) -> Dict[str, Any]:
+    """{_id: settings} for rows of 'config <inner>' inside the first 'config <outer>'."""
+    index = _legacy.index_for(text)
+    if index is not None:
+        return index.nested(outer, inner)
+    return scan_nested_block(text, outer, inner)
+
+
+def scan_nested_block(text: str, outer: str, inner: str) -> Dict[str, Any]:
     """
     Extract a named nested sub-block inside a flat outer block.
     e.g. 'config system ntp' -> 'config ntpserver'
@@ -309,6 +317,14 @@ def parse_ntp(text: str) -> Dict[str, Any]:
 # ─────────────────────────────────────────────────────────────────────────────
 
 def parse_ssl_profiles_v2(text: str) -> List[Dict[str, Any]]:
+    """Every SSL/SSH profile (all VDOM sections), with <protocol>.<key> sub-block settings."""
+    index = _legacy.index_for(text)
+    if index is not None:
+        return index.ssl_profiles()
+    return scan_ssl_profiles(text)
+
+
+def scan_ssl_profiles(text: str) -> List[Dict[str, Any]]:
     """Parse every SSL/SSH profile block, including repeated VDOM sections.
 
     Only top-level edit/next delimit profiles. Nested config sections may have
@@ -375,6 +391,14 @@ def parse_ssl_profiles_v2(text: str) -> List[Dict[str, Any]]:
 # ─────────────────────────────────────────────────────────────────────────────
 
 def parse_av_profiles_v2(text: str) -> List[Dict[str, Any]]:
+    """Antivirus profiles with FortiOS 7/8 per-protocol sub-blocks as <protocol>.<key>."""
+    index = _legacy.index_for(text)
+    if index is not None:
+        return index.av_profiles()
+    return scan_av_profiles(text)
+
+
+def scan_av_profiles(text: str) -> List[Dict[str, Any]]:
     """
     Handles FortiOS 8.0 AV profile per-protocol sub-block structure.
     Flat keys: feature-set, av-virus-log, fortisandbox-mode, etc.
@@ -2405,6 +2429,14 @@ def generate_summary(all_findings: Dict[str, List[str]], config_path: str, out_p
 # ─────────────────────────────────────────────────────────────────────────────
 
 def parse_dos_policy_full(text: str) -> List[Dict[str, Any]]:
+    """DoS policies with their anomaly entries in '_anomalies'."""
+    index = _legacy.index_for(text)
+    if index is not None:
+        return index.dos_policies()
+    return scan_dos_policies(text)
+
+
+def scan_dos_policies(text: str) -> List[Dict[str, Any]]:
     """
     Parse 'config firewall DoS-policy' with full anomaly sub-block extraction.
     Each anomaly entry (edit tcp_syn_flood etc.) is captured with its
@@ -2524,74 +2556,6 @@ def parse_system_global_dos(text: str) -> Dict[str, Any]:
         "per-user-bwl":         nv(cfg.get("per-user-bwl", "")),
         "scanunit-count":       nv(cfg.get("scanunit-count", "")),
     }
-
-
-def parse_ips_dos_anomalies(text: str) -> Dict[str, Dict[str, Any]]:
-    """
-    Extract DoS-related anomaly entries from all IPS sensors.
-    Returns {sensor_name: {anomaly_name: {fields}}}
-    """
-    lines = text.splitlines()
-    result: Dict[str, Dict[str, Any]] = {}
-    in_sensor = False
-    in_anomaly_block = False
-    sensor_name = ""
-    cur_anomaly: Dict[str, Any] = {}
-    anomaly_name = ""
-    depth = 0
-
-    DOS_ANOMALIES = {
-        "tcp_syn_flood", "tcp-syn-flood", "udp_flood", "udp-flood",
-        "icmp_flood", "icmp-flood", "tcp_port_scan", "tcp-port-scan",
-        "udp_scan", "udp-scan", "tcp_ack_flood", "tcp-ack-flood",
-        "tcp_synack_flood", "tcp-synack-flood", "ip_src_session",
-        "ip-src-session", "tcp_src_session", "tcp-src-session",
-        "udp_src_session", "udp-src-session", "icmp_src_session",
-        "icmp-src-session", "ip_dst_session", "ip-dst-session",
-        "sctp_flood", "sctp-flood"
-    }
-
-    for raw in lines:
-        line = raw.strip()
-
-        if line == "config ips sensor":
-            in_sensor = True
-            continue
-        if not in_sensor:
-            continue
-
-        if line.startswith("edit ") and depth == 0:
-            sensor_name = line.split(None, 1)[1].strip().strip('"')
-            result[sensor_name] = {}
-            in_anomaly_block = False
-            continue
-
-        if line == "next" and depth == 0:
-            sensor_name = ""
-            in_anomaly_block = False
-            continue
-
-        if line == "end" and depth == 0:
-            break
-
-        if line == "config entries" and depth == 0:
-            depth = 1
-            continue
-
-        if depth == 1:
-            if line.startswith("config "):
-                depth += 1
-                continue
-            if line == "end":
-                depth = 0
-                continue
-            if line.startswith("edit "):
-                pass  # IPS entries — skip
-            if line.startswith("set "):
-                pass
-            continue
-
-    return result
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -4088,6 +4052,17 @@ def generate_vip_report(vip_objs: List[Dict], vip_groups: List[Dict],
 # ═════════════════════════════════════════════════════════════════════════════
 
 def parse_sdwan(text: str) -> Dict[str, Any]:
+    """SD-WAN settings plus _members, _health_checks and _rules.
+
+    The tree reader also handles 'config zone' and nested health-check SLA
+    tables, which made the text scanner stop early or misread entries."""
+    index = _legacy.index_for(text)
+    if index is not None:
+        return index.sdwan()
+    return scan_sdwan(text)
+
+
+def scan_sdwan(text: str) -> Dict[str, Any]:
     """
     Parse 'config system sdwan' with nested members and health-check blocks.
     Returns flat cfg dict plus _members and _health_checks lists.
@@ -4231,9 +4206,14 @@ def sdwan_weaknesses(cfg: Dict) -> List[str]:
             failtime   = nv(hc.get("failtime",""))
             recovertime = nv(hc.get("recovertime",""))
             probe_pkt  = nv(hc.get("probe-packets",""))
-            thresh_lat = nv(hc.get("latency-threshold",""))
-            thresh_jit = nv(hc.get("jitter-threshold",""))
-            thresh_pkt = nv(hc.get("packetloss-threshold",""))
+            # FortiOS 6.4+ sets thresholds per SLA entry ('config sla'); older
+            # releases set them on the health-check itself. Either counts.
+            slas       = hc.get("_sla", [])
+            def threshold(key):
+                return nv(hc.get(key, "")) or next((nv(s.get(key, "")) for s in slas if nv(s.get(key, ""))), "")
+            thresh_lat = threshold("latency-threshold")
+            thresh_jit = threshold("jitter-threshold")
+            thresh_pkt = threshold("packetloss-threshold")
             protocol   = nv(hc.get("protocol",""))
 
             if not server:
@@ -4251,7 +4231,7 @@ def sdwan_weaknesses(cfg: Dict) -> List[str]:
             try:
                 if int(failtime) > 5:
                     findings.append(f(M, f"SD-WAN health-check '{hcid}': failtime {failtime} — "
-                                       "requires {failtime} failures before declaring link down; "
+                                       f"requires {failtime} failures before declaring link down; "
                                        "consider 3 for faster failover."))
             except (ValueError, TypeError):
                 pass
@@ -4259,15 +4239,15 @@ def sdwan_weaknesses(cfg: Dict) -> List[str]:
             if not thresh_lat:
                 findings.append(f(M, f"SD-WAN health-check '{hcid}': no latency-threshold — "
                                     "poor-quality links with high latency will still be used. "
-                                    "Set: set latency-threshold 150"))
+                                    "Set in an SLA entry: config sla → edit 1 → set latency-threshold 150"))
             if not thresh_jit:
                 findings.append(f(M, f"SD-WAN health-check '{hcid}': no jitter-threshold — "
                                     "jittery links will not be penalized. "
-                                    "Set: set jitter-threshold 30"))
+                                    "Set in an SLA entry: config sla → edit 1 → set jitter-threshold 30"))
             if not thresh_pkt:
                 findings.append(f(M, f"SD-WAN health-check '{hcid}': no packetloss-threshold — "
                                     "links with packet loss will still carry traffic. "
-                                    "Set: set packetloss-threshold 5"))
+                                    "Set in an SLA entry: config sla → edit 1 → set packetloss-threshold 5"))
 
     # SD-WAN rules / SLA
     if not rules:

@@ -107,6 +107,166 @@ class LegacyViewParityTests(unittest.TestCase):
         legacy.clear_cache()
 
 
+SECTIONS = """config system ntp
+    set ntpsync enable
+    set type custom
+    config ntpserver
+        edit 1
+            set server "ntp1.example.net"
+            set authentication enable
+        next
+        edit 2
+            set server "10.0.0.5"
+        next
+    end
+end
+config firewall ssl-ssh-profile
+    edit "deep"
+        set comment "x"
+        config https
+            set ports 443 8443
+            set status deep-inspection
+        end
+        config ssh
+            set ports 22
+        end
+        config ssl-exempt
+            edit 1
+                set fortiguard-category 31
+            next
+        end
+        set server-cert-mode re-sign
+    next
+end
+config antivirus profile
+    edit "av1"
+        set feature-set proxy
+        config http
+            set av-scan block
+            set outbreak-prevention block
+        end
+        config content-disarm
+            set office-macro enable
+        end
+        config external-blocklist
+            set status disable
+        end
+    next
+    edit "av2"
+        config smtp
+            set av-scan monitor
+        end
+    next
+end
+config firewall DoS-policy
+    edit 1
+        set name "wan-dos"
+        set interface "wan1"
+        config anomaly
+            edit "tcp_syn_flood"
+                set status enable
+                set action block
+                set threshold 2000
+            next
+            edit "udp_flood"
+            next
+        end
+        set srcaddr "all"
+    next
+end
+"""
+
+
+class SectionReaderParityTests(unittest.TestCase):
+    """Tree readers for SSL/AV profiles, DoS policies and NTP servers match the old scanners."""
+
+    def check(self, text, label):
+        legacy.clear_cache()
+        index = legacy.index_for(text)
+        self.assertIsNotNone(index, label)
+        with self.subTest(text=label):
+            self.assertEqual(index.ssl_profiles(), utm.scan_ssl_profiles(text))
+            self.assertEqual(index.av_profiles(), utm.scan_av_profiles(text))
+            self.assertEqual(index.dos_policies(), utm.scan_dos_policies(text))
+            self.assertEqual(index.nested("system ntp", "ntpserver"),
+                             utm.scan_nested_block(text, "system ntp", "ntpserver"))
+        legacy.clear_cache()
+
+    def test_hand_written_sections(self):
+        self.check(SECTIONS, "sections")
+        legacy.clear_cache()
+        prof = utm.parse_av_profiles_v2(SECTIONS)
+        self.assertEqual(prof[0]["http.av-scan"], "block")
+        self.assertEqual(prof[0]["content-disarm.office-macro"], "enable")
+        self.assertNotIn("external-blocklist.status", prof[0])
+        self.assertEqual(utm.parse_dos_policy_full(SECTIONS)[0]["_anomalies"]["tcp_syn_flood"]["threshold"], "2000")
+        self.assertEqual([s["server"] for s in utm.parse_ntp(SECTIONS)["servers"]],
+                         ['"ntp1.example.net"', '"10.0.0.5"'])
+
+    def test_fixtures_and_vdoms(self):
+        for label, text in (("sample", SAMPLE), ("multi_vdom", MULTI), ("relationships", RELATIONSHIPS),
+                            ("generated", random_config(300, seed=5, broad_every=40))):
+            self.check(text, label)
+        glob, vdoms = utm.split_vdoms(MULTI)
+        for name, text in vdoms.items():
+            self.check(text + "\n" + glob, "vdom " + name)
+
+    def test_sdwan_simple_config_unchanged(self):
+        for label, text in (("sample", SAMPLE), ("multi_vdom", MULTI)):
+            legacy.clear_cache()
+            self.assertEqual(legacy.index_for(text).sdwan(), utm.scan_sdwan(text), label)
+        legacy.clear_cache()
+
+    def test_sdwan_zone_and_sla_are_read(self):
+        text = """config system sdwan
+    set status enable
+    config zone
+        edit "virtual-wan-link"
+        next
+    end
+    config members
+        edit 1
+            set interface "wan1"
+            set zone "virtual-wan-link"
+        next
+        edit 2
+            set interface "wan2"
+        next
+    end
+    config health-check
+        edit "ping-google"
+            set server "8.8.8.8"
+            set members 1 2
+            config sla
+                edit 1
+                    set latency-threshold 100
+                next
+            end
+        next
+    end
+end
+"""
+        legacy.clear_cache()
+        cfg = utm.parse_sdwan(text)
+        self.assertEqual([m["interface"] for m in cfg["_members"]], ['"wan1"', '"wan2"'])
+        self.assertEqual([h["_id"] for h in cfg["_health_checks"]], ["ping-google"])
+        self.assertNotIn("latency-threshold", cfg["_health_checks"][0])
+        self.assertEqual(cfg["_health_checks"][0]["_sla"], [{"latency-threshold": "100", "_id": "1"}])
+        # The old text scanner stopped at the zone block's "end" and saw no members.
+        self.assertEqual(utm.scan_sdwan(text)["_members"], [])
+        titles = [str(x) for x in utm.sdwan_weaknesses(cfg)]
+        self.assertFalse([t for t in titles if "no WAN members" in t or "no latency-threshold" in t])
+        self.assertTrue([t for t in titles if "no jitter-threshold" in t])  # not set anywhere
+
+    def test_sdwan_failtime_message_is_formatted(self):
+        cfg = {"status": "enable", "_members": [{"_id": "1", "interface": "wan1", "gateway": "1.1.1.1"}],
+               "_health_checks": [{"_id": "hc", "server": "8.8.8.8", "members": "1", "failtime": "9"}],
+               "_rules": []}
+        msg = [str(x) for x in utm.sdwan_weaknesses(cfg) if "failtime" in str(x)][0]
+        self.assertIn("requires 9 failures", msg)
+        legacy.clear_cache()
+
+
 class ModelTests(unittest.TestCase):
     def test_multi_vdom_model(self):
         device = adapter.from_text(MULTI)
