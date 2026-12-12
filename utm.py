@@ -119,6 +119,11 @@ def extract_block(text: str, block_name: str) -> List[Dict[str, Any]]:
     index = _legacy.index_for(text)
     if index is not None:
         return index.block(block_name)
+    return scan_block(text, block_name)
+
+
+def scan_block(text: str, block_name: str) -> List[Dict[str, Any]]:
+    """Original text scanner behind extract_block (fallback; kept for parity tests)."""
     lines = text.splitlines()
     objects, in_block, depth, current = [], False, 0, None
     for raw in lines:
@@ -168,6 +173,11 @@ def extract_flat_block(text: str, block_name: str) -> Dict[str, Any]:
     index = _legacy.index_for(text)
     if index is not None:
         return index.flat(block_name)
+    return scan_flat_block(text, block_name)
+
+
+def scan_flat_block(text: str, block_name: str) -> Dict[str, Any]:
+    """Original text scanner behind extract_flat_block (fallback; kept for parity tests)."""
     lines = text.splitlines()
     in_block, depth, cfg = False, 0, {}
     for raw in lines:
@@ -6510,6 +6520,20 @@ def run_extended_audits(config_text, selected):
     return results, statuses, notes
 
 
+def typed_findings_document(all_findings, pa_result, config_text, config_path, redact=None):
+    """All findings of a run in the typed schema (analyzer.findings)."""
+    from analyzer import findings as typed
+    items = []
+    for domain, found in all_findings.items():
+        if domain == "Policy Analysis" and pa_result is not None:
+            items.extend(typed.from_engine(fd, domain) for fd in pa_result.findings)
+        else:
+            items.extend(typed.from_legacy(domain, fd) for fd in found)
+    meta = detect_metadata(config_text, config_path)
+    meta.pop("generated_at", None)  # same input, same document
+    return typed.document(items, meta, redact)
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="FortiGate UTM Security Analyzer v4.1.0 — FortiOS 6.x/7.x/8.0 deep config audit.",
@@ -6572,6 +6596,10 @@ Examples:
         _policyaudit_cli.add_arguments(parser, standalone=False)
     parser.add_argument("--fail-on", choices=["critical", "high", "medium"], default=None,
                         help="Exit with code 1 when a finding at or above this severity exists (for CI)")
+    parser.add_argument("--findings-json", action="store_true",
+                        help="Also write <config>_findings.json: every finding in the typed schema "
+                             "(rule ID, severity, VDOM, object, evidence, fingerprint). Redacted "
+                             "unless --no-redact.")
     parser.add_argument("--no-redact", action="store_true",
                         help="Keep configured secret values in TXT/JSON reports (HTML is always redacted)")
     parser.add_argument("--all",   action="store_true", help="Run all audit modules")
@@ -6982,6 +7010,7 @@ Examples:
     if vdom_split is None and re.search(r'^\s*config vdom\s*$', cfg_text, re.M) and not coverage_notes:
         coverage_notes.append('Legacy audit domains use the first matching block. Complete multi-VDOM coverage is unavailable; new BGP/authentication and policy-analysis (-pa) checks support explicit VDOM scopes.')
 
+    pa_result = None
     if args.pa:
         if _policyaudit_cli is None:
             print("[!] -pa needs the 'policyaudit' folder next to utm.py; skipped.", file=sys.stderr)
@@ -7017,6 +7046,13 @@ Examples:
         generate_html_report(all_findings, cfg_text, args.config, p, references, coverage_notes, statuses,
                              get_redactor())
         print(f"[+] Offline HTML dashboard     -> {p}")
+
+    if args.findings_json:
+        p = out_dir / f"{base}_findings.json"
+        doc = typed_findings_document(all_findings, pa_result, cfg_text, args.config,
+                                      None if text_redactor is None else text_redactor.text)
+        p.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(f"[+] Typed findings JSON        -> {p}")
 
     if args.summary and all_findings:
         p = out("_SUMMARY.txt")
