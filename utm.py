@@ -38,8 +38,13 @@ from typing import Any, Dict, List, Tuple
 
 __version__ = "4.1.0"
 
+# The analyzer package (next to this file) holds the one configuration parser
+# that every audit reads from. utm.py is the compatibility entry point.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from analyzer.vendors.fortigate import legacy as _legacy  # noqa: E402
+from analyzer.vendors.fortigate import parser as _fgt_parser  # noqa: E402
+
 try:  # second-generation policy engine (folder next to this file)
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
     from policyaudit import cli as _policyaudit_cli
 except ImportError:  # utm.py copied on its own: -pa is unavailable
     _policyaudit_cli = None
@@ -107,7 +112,18 @@ def extract_block(text: str, block_name: str) -> List[Dict[str, Any]]:
               set key value
           next
       end
+
+    Served from the shared parse tree; the text scan below is the fallback
+    for configs the parser could not read cleanly.
     """
+    index = _legacy.index_for(text)
+    if index is not None:
+        return index.block(block_name)
+    return scan_block(text, block_name)
+
+
+def scan_block(text: str, block_name: str) -> List[Dict[str, Any]]:
+    """Original text scanner behind extract_block (fallback; kept for parity tests)."""
     lines = text.splitlines()
     objects, in_block, depth, current = [], False, 0, None
     for raw in lines:
@@ -154,6 +170,14 @@ def extract_block(text: str, block_name: str) -> List[Dict[str, Any]]:
 
 def extract_flat_block(text: str, block_name: str) -> Dict[str, Any]:
     """Parser for flat single-object blocks like 'config system global'."""
+    index = _legacy.index_for(text)
+    if index is not None:
+        return index.flat(block_name)
+    return scan_flat_block(text, block_name)
+
+
+def scan_flat_block(text: str, block_name: str) -> Dict[str, Any]:
+    """Original text scanner behind extract_flat_block (fallback; kept for parity tests)."""
     lines = text.splitlines()
     in_block, depth, cfg = False, 0, {}
     for raw in lines:
@@ -6191,83 +6215,13 @@ HTML_SCRIPT = r'''"use strict";
 def parse_config_tree(text):
     """Parse config/edit nesting, preserving VDOM boundaries and quoted values.
 
-    Malformed nesting is reported, never silently treated as an empty config.
-    Multiline quoted values cannot inject config/end control lines.
+    Uses the shared parser in strict mode: malformed nesting, unknown
+    statements and multi-name edits are errors, never silently treated as an
+    empty config. Returns (root node, errors); nodes also allow dict-style
+    access (``node['settings']``) for the audits below.
     """
-    import shlex
-    root = {'kind': 'root', 'name': '', 'settings': {}, 'children': []}
-    stack, errors = [root], []
-    pending, start_line = [], 0
-    def quote_open(value):
-        quoted, escaped = False, False
-        for char in value:
-            if escaped:
-                escaped = False
-            elif char == '\\':
-                escaped = True
-            elif char == '"':
-                quoted = not quoted
-        return quoted
-    for number, raw in enumerate(text.splitlines(), 1):
-        line = raw.strip()
-        if pending:
-            pending.append(raw)
-            if not quote_open(raw):
-                continue
-            line, pending = '\n'.join(pending), []
-        elif not line or line.startswith('#'):
-            continue
-        elif quote_open(line):
-            pending, start_line = [line], number
-            continue
-        parts = line.split(None, 1)
-        command, value = parts[0], parts[1] if len(parts) > 1 else ''
-        if command in ('config', 'edit'):
-            kind = command
-            if kind == 'edit' and stack[-1]['kind'] != 'config':
-                errors.append('Line {}: edit outside config'.format(number)); continue
-            if kind == 'config' and stack[-1]['kind'] == 'config':
-                # Flat parent blocks (router bgp) may contain nested tables.
-                pass
-            if not value:
-                errors.append('Line {}: missing {} name'.format(number, command)); continue
-            try:
-                if command == 'edit':
-                    names = shlex.split(value)
-                    if len(names) != 1:
-                        raise ValueError('An edit requires one object identifier')
-                    name = names[0]
-                else:
-                    name = ' '.join(value.split())
-            except ValueError:
-                errors.append('Line {}: malformed name'.format(number)); continue
-            node = {'kind': kind, 'name': name, 'settings': {}, 'children': []}
-            stack[-1]['children'].append(node); stack.append(node)
-        elif command in ('next', 'end'):
-            expected = 'edit' if command == 'next' else 'config'
-            if len(stack) == 1 or stack[-1]['kind'] != expected:
-                errors.append('Line {}: unmatched {}'.format(number, command))
-            else:
-                stack.pop()
-        elif command in ('set', 'unset', 'append'):
-            assignment = value.split(None, 1)
-            key = assignment[0] if assignment else ''
-            val = assignment[1] if len(assignment) > 1 else ''
-            if len(stack) == 1 or not key:
-                errors.append('Line {}: assignment outside block'.format(number)); continue
-            if command == 'unset':
-                stack[-1]['settings'].pop(key, None)
-            elif command == 'append':
-                stack[-1]['settings'][key] = (stack[-1]['settings'].get(key, '') + ' ' + val).strip()
-            else:
-                stack[-1]['settings'][key] = val
-        else:
-            errors.append('Line {}: unsupported configuration statement'.format(number))
-    if pending:
-        errors.append('Line {}: unterminated quoted value'.format(start_line))
-    if len(stack) != 1:
-        errors.append('Incomplete configuration: {} unclosed blocks'.format(len(stack)-1))
-    return root, errors
+    tree = _fgt_parser.parse_cached(text)
+    return tree.root, tree.errors + tree.strict_errors
 
 
 def tree_blocks(node, name):
@@ -6280,24 +6234,24 @@ def tree_objects(node, name):
 
 def configuration_scopes(root):
     """Return explicit global/unwrapped/VDOM containers; never merge names."""
+    Node = _fgt_parser.Node
     result = []
     globals_ = tree_blocks(root, 'global')
     result.extend(('Global', n) for n in globals_)
     vdoms = tree_objects(root, 'vdom')
-    result.extend((n['name'], n) for n in vdoms)
+    result.extend((n.name, n) for n in vdoms)
     # Some backups list VDOM declarations first, then a second full vdom block.
     # Repeated containers for one VDOM are combined without crossing boundaries.
-    other = [n for n in root['children'] if n['name'] not in ('global', 'vdom')]
+    other = [n for n in root.children if n.name not in ('global', 'vdom')]
     if other:
-        result.insert(0, ('Unwrapped' if globals_ or vdoms else 'root',
-                          {'kind': 'root', 'name': '', 'settings': {}, 'children': other}))
+        result.insert(0, ('Unwrapped' if globals_ or vdoms else 'root', Node('root', '', children=other)))
     merged = {}
     for name, node in result:
-        key = (node['kind'], node['name'], name)
+        key = (node.kind, node.name, name)
         if key not in merged:
-            merged[key] = (name, dict(node, children=list(node['children'])))
+            merged[key] = (name, Node(node.kind, node.name, node.line, dict(node.settings), list(node.children)))
         else:
-            merged[key][1]['children'].extend(node['children'])
+            merged[key][1].children.extend(node.children)
     return list(merged.values())
 
 
@@ -6566,6 +6520,20 @@ def run_extended_audits(config_text, selected):
     return results, statuses, notes
 
 
+def typed_findings_document(all_findings, pa_result, config_text, config_path, redact=None):
+    """All findings of a run in the typed schema (analyzer.findings)."""
+    from analyzer import findings as typed
+    items = []
+    for domain, found in all_findings.items():
+        if domain == "Policy Analysis" and pa_result is not None:
+            items.extend(typed.from_engine(fd, domain) for fd in pa_result.findings)
+        else:
+            items.extend(typed.from_legacy(domain, fd) for fd in found)
+    meta = detect_metadata(config_text, config_path)
+    meta.pop("generated_at", None)  # same input, same document
+    return typed.document(items, meta, redact)
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="FortiGate UTM Security Analyzer v4.1.0 — FortiOS 6.x/7.x/8.0 deep config audit.",
@@ -6628,6 +6596,10 @@ Examples:
         _policyaudit_cli.add_arguments(parser, standalone=False)
     parser.add_argument("--fail-on", choices=["critical", "high", "medium"], default=None,
                         help="Exit with code 1 when a finding at or above this severity exists (for CI)")
+    parser.add_argument("--findings-json", action="store_true",
+                        help="Also write <config>_findings.json: every finding in the typed schema "
+                             "(rule ID, severity, VDOM, object, evidence, fingerprint). Redacted "
+                             "unless --no-redact.")
     parser.add_argument("--no-redact", action="store_true",
                         help="Keep configured secret values in TXT/JSON reports (HTML is always redacted)")
     parser.add_argument("--all",   action="store_true", help="Run all audit modules")
@@ -7038,6 +7010,7 @@ Examples:
     if vdom_split is None and re.search(r'^\s*config vdom\s*$', cfg_text, re.M) and not coverage_notes:
         coverage_notes.append('Legacy audit domains use the first matching block. Complete multi-VDOM coverage is unavailable; new BGP/authentication and policy-analysis (-pa) checks support explicit VDOM scopes.')
 
+    pa_result = None
     if args.pa:
         if _policyaudit_cli is None:
             print("[!] -pa needs the 'policyaudit' folder next to utm.py; skipped.", file=sys.stderr)
@@ -7073,6 +7046,13 @@ Examples:
         generate_html_report(all_findings, cfg_text, args.config, p, references, coverage_notes, statuses,
                              get_redactor())
         print(f"[+] Offline HTML dashboard     -> {p}")
+
+    if args.findings_json:
+        p = out_dir / f"{base}_findings.json"
+        doc = typed_findings_document(all_findings, pa_result, cfg_text, args.config,
+                                      None if text_redactor is None else text_redactor.text)
+        p.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(f"[+] Typed findings JSON        -> {p}")
 
     if args.summary and all_findings:
         p = out("_SUMMARY.txt")

@@ -1,0 +1,244 @@
+"""Tests for the analyzer package: parser, legacy block views, model, typed findings, CLI."""
+
+import json
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tests"))
+sys.path.insert(0, str(ROOT))
+import utm  # noqa: E402
+from analyzer import findings as F  # noqa: E402
+from analyzer import model as M  # noqa: E402
+from analyzer.vendors.fortigate import adapter, legacy, parser  # noqa: E402
+from pa_helpers import random_config  # noqa: E402
+
+SAMPLE = (ROOT / "sample_config.conf").read_text()
+MULTI = (ROOT / "tests/fixtures/golden/multi_vdom.conf").read_text()
+RELATIONSHIPS = (ROOT / "tests/fixtures/relationships.conf").read_text()
+
+
+class ParserTests(unittest.TestCase):
+    def test_strict_mode_promotes_skipped_lines(self):
+        text = "config system global\n    set hostname a\n    bogus line\nend\nset stray 1\n"
+        lenient = parser.parse(text)
+        self.assertEqual(lenient.errors, [])
+        self.assertEqual(len(lenient.warnings), 2)
+        self.assertEqual(lenient.strict_errors, lenient.warnings)
+        strict = parser.parse(text, strict=True)
+        self.assertEqual(len(strict.errors), 2)
+        self.assertEqual(strict.warnings, [])
+
+    def test_multi_name_edit_is_strict_error_only(self):
+        tree = parser.parse('config user ldap\n    edit "a" "b"\n    next\nend\n')
+        self.assertEqual(tree.errors, [])
+        self.assertEqual(len(tree.strict_errors), 1)
+        self.assertFalse(tree.clean)
+
+    def test_unclosed_block_message(self):
+        tree = parser.parse("config firewall policy\n edit 1\n")
+        self.assertIn("unclosed", tree.errors[0])
+
+    def test_walk_is_document_order(self):
+        tree = parser.parse("config a\n edit 1\n  config b\n  end\n next\nend\nconfig c\nend\n")
+        self.assertEqual([n.name for n in tree.root.walk()], ["a", "1", "b", "c"])
+
+    def test_parse_cached_by_identity(self):
+        text = SAMPLE + "\n"
+        parser.clear_cache()
+        self.assertIs(parser.parse_cached(text), parser.parse_cached(text))
+        self.assertIsNot(parser.parse_cached(text), parser.parse_cached("".join(text)))
+        parser.clear_cache()
+
+    def test_legacy_dict_access(self):
+        node = parser.parse("config a\n edit x\n  set k v\n next\nend\n").root.children[0]
+        self.assertEqual(node["name"], "a")
+        self.assertEqual(node["children"][0]["settings"], {"k": "v"})
+        with self.assertRaises(KeyError):
+            node["line"]
+
+    def test_utm_parse_config_tree_is_strict(self):
+        _, errors = utm.parse_config_tree("config user ldap\nmalformed\nend")
+        self.assertTrue(errors)
+
+
+def _block_names(text):
+    return sorted({" ".join(m.group(1).split()) for m in re.finditer(r"^\s*config (.+?)\s*$", text, re.M)})
+
+
+class LegacyViewParityTests(unittest.TestCase):
+    """The tree-backed views must return exactly what the old text scanner returned."""
+
+    def assert_parity(self, text, label):
+        legacy.clear_cache()
+        index = legacy.index_for(text)
+        self.assertIsNotNone(index, label + ": expected a clean parse")
+        for name in _block_names(text):
+            with self.subTest(text=label, block=name):
+                self.assertEqual(index.block(name), utm.scan_block(text, name))
+                self.assertEqual(index.flat(name), utm.scan_flat_block(text, name))
+        legacy.clear_cache()
+
+    def test_fixtures(self):
+        for label, text in (("sample", SAMPLE), ("multi_vdom", MULTI), ("relationships", RELATIONSHIPS)):
+            self.assert_parity(text, label)
+
+    def test_per_vdom_texts(self):
+        glob, vdoms = utm.split_vdoms(MULTI)
+        self.assert_parity(glob, "global")
+        for name, text in vdoms.items():
+            self.assert_parity(text + "\n" + glob, "vdom " + name)
+
+    def test_generated_config(self):
+        self.assert_parity(random_config(400, seed=3, broad_every=50), "generated")
+
+    def test_fallback_when_parse_is_not_clean(self):
+        for text in ("config firewall policy\n edit 1\n  set action accept\n",      # truncated
+                     "config firewall policy\n edit 1\n  unset action\n next\nend\n",  # unset
+                     "junk\nconfig system global\n set hostname a\nend\n"):           # unknown line
+            legacy.clear_cache()
+            self.assertIsNone(legacy.index_for(text))
+            self.assertEqual(utm.extract_block(text, "firewall policy"),
+                             utm.scan_block(text, "firewall policy"))
+        legacy.clear_cache()
+
+
+class ModelTests(unittest.TestCase):
+    def test_multi_vdom_model(self):
+        device = adapter.from_text(MULTI)
+        self.assertEqual((device.vendor, device.model, device.version, device.hostname),
+                         ("fortigate", "FGVM64", "7.4.5", "FortiGate"))
+        self.assertTrue(device.complete)
+        self.assertEqual([v.name for v in device.vdoms], ["root", "dmz"])
+        dmz = device.vdom("dmz")
+        self.assertEqual(len(dmz.policies), 6)
+        first = dmz.policies[0]
+        self.assertEqual((first.id, first.action, first.logging), ("10", M.ACTION_ALLOW, M.LOG_ALL))
+        self.assertEqual([p.position for p in dmz.policies], list(range(6)))
+        self.assertTrue(any(z.members for z in dmz.zones))
+
+    def test_global_interfaces_are_assigned_to_their_vdom(self):
+        text = ("config vdom\nedit root\nnext\nedit dmz\nnext\nend\nconfig global\n"
+                "config system interface\n edit port1\n  set vdom root\n  set ip 10.0.0.1 255.255.255.0\n"
+                "  set allowaccess ping https\n next\n edit port2\n  set vdom dmz\n next\nend\nend\n"
+                "config vdom\nedit root\nconfig firewall policy\n edit 1\n next\nend\nnext\n"
+                "edit dmz\nconfig firewall policy\n edit 2\n  set action accept\n next\nend\nnext\nend\n")
+        device = adapter.from_text(text)
+        root, dmz = device.vdom("root"), device.vdom("dmz")
+        self.assertEqual([i.name for i in root.interfaces], ["port1"])
+        self.assertEqual(root.interfaces[0].addresses, ["10.0.0.1/24"])
+        self.assertEqual(root.interfaces[0].management_access, ["ping", "https"])
+        self.assertEqual([i.name for i in dmz.interfaces], ["port2"])
+        self.assertEqual(root.policies[0].action, M.ACTION_DENY)  # FortiOS default
+        self.assertEqual(root.policies[0].logging, M.LOG_SECURITY)  # default logtraffic utm
+
+    def test_services(self):
+        text = ('config firewall service custom\n edit "web"\n  set tcp-portrange 80 443 8000-8100:1024-65535\n'
+                ' next\n edit "old"\n  set protocol TCP\n  set tcp-portrange 9999\n  set udp-portrange 53\n next\n'
+                ' edit "ping"\n  set protocol ICMP\n next\n edit "ALL"\n  set protocol IP\n next\n'
+                ' edit "gre"\n  set protocol IP\n  set protocol-number 47\n next\nend\n')
+        svcs = {s.name: s for s in adapter.from_text(text).vdoms[0].services}
+        self.assertEqual([(p.start, p.end, p.source_start, p.source_end) for p in svcs["web"].ports],
+                         [(80, 80, 0, 0), (443, 443, 0, 0), (8000, 8100, 1024, 65535)])
+        self.assertEqual([(p.protocol, p.start) for p in svcs["old"].ports], [("tcp", 9999)])
+        self.assertEqual(svcs["ping"].protocols, ["icmp"])
+        self.assertTrue(svcs["ALL"].any)
+        self.assertEqual(svcs["gre"].protocols, ["ip:47"])
+
+    def test_addresses(self):
+        text = ('config firewall address\n edit "net"\n  set subnet 10.1.0.0 255.255.0.0\n next\n'
+                ' edit "r"\n  set type iprange\n  set start-ip 10.0.0.1\n  set end-ip 10.0.0.9\n next\n'
+                ' edit "f"\n  set type fqdn\n  set fqdn "example.com"\n next\nend\n'
+                'config firewall addrgrp\n edit "g"\n  set member "net" "r"\n next\nend\n')
+        vdom = adapter.from_text(text).vdoms[0]
+        self.assertEqual([(a.kind, a.value) for a in vdom.addresses],
+                         [(M.ADDR_SUBNET, "10.1.0.0/16"), (M.ADDR_RANGE, "10.0.0.1-10.0.0.9"),
+                          (M.ADDR_FQDN, "example.com")])
+        self.assertEqual(vdom.address_groups[0].members, ["net", "r"])
+
+    def test_model_is_json_serialisable(self):
+        json.dumps(adapter.from_text(SAMPLE).to_dict())
+
+
+class FindingTests(unittest.TestCase):
+    def test_from_legacy(self):
+        item = utm.Finding("HIGH", "[VDOM dmz] Admin 'x' has no MFA", vdom="dmz", object="x",
+                           evidence={"two-factor": "disable"})
+        f = F.from_legacy("Admin Accounts", item)
+        self.assertEqual((f.rule_id, f.severity, f.vdom, f.object, f.title),
+                         ("LEGACY.ADMIN-ACCOUNTS", "HIGH", "dmz", "x", "Admin 'x' has no MFA"))
+        plain = F.from_legacy("Firewall Policies", "MEDIUM: something")
+        self.assertEqual(plain.evidence, {})
+
+    def test_bad_severity_rejected(self):
+        with self.assertRaises(ValueError):
+            F.from_legacy("X", "SEVERE: nope")
+        with self.assertRaises(ValueError):
+            F.Finding("R", "SEVERE", "t")
+
+    def test_fingerprint_ignores_wording_but_not_identity(self):
+        a = F.Finding("R1", "HIGH", "Title one", vdom="root", object="pol 1")
+        b = F.Finding("R1", "HIGH", "Different words", vdom="root", object="pol 1")
+        c = F.Finding("R1", "HIGH", "Title one", vdom="dmz", object="pol 1")
+        self.assertEqual(a.fingerprint, b.fingerprint)
+        self.assertNotEqual(a.fingerprint, c.fingerprint)
+
+    def test_disambiguate_repeats(self):
+        items = [F.Finding("R", "HIGH", "same", vdom="root") for _ in range(3)]
+        F.disambiguate(items)
+        self.assertEqual(len({f.fingerprint for f in items}), 3)
+        self.assertNotIn("object_unknown", items[0].evidence)
+        self.assertTrue(items[2].evidence["object_unknown"])
+
+    def test_document_redacts_values_not_keys(self):
+        f = F.Finding("SECRET-RULE", "HIGH", "uses secret pass123", object="pass123",
+                      evidence={"pass123": "pass123"})
+        doc = F.document([f], {"hostname": "pass123"}, redact=lambda s: s.replace("pass123", "[R]"))
+        d = doc["findings"][0]
+        self.assertEqual(d["title"], "uses secret [R]")
+        self.assertEqual(d["evidence"], {"pass123": "[R]"})
+        self.assertEqual(d["rule_id"], "SECRET-RULE")
+        self.assertIn("recommendation", d)
+        self.assertEqual(doc["metadata"]["hostname"], "[R]")
+        self.assertEqual(doc["counts"]["HIGH"], 1)
+
+
+class CliTests(unittest.TestCase):
+    def test_findings_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            args = [sys.executable, str(ROOT / "utm.py"), "-c", str(ROOT / "tests/fixtures/golden/multi_vdom.conf"),
+                    "--all", "-pa", "--summary", "--findings-json", "--out-dir", tmp]
+            r = subprocess.run(args, capture_output=True, text=True, timeout=300)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            doc = json.loads((Path(tmp) / "multi_vdom.conf_findings.json").read_text())
+            summary = json.loads((Path(tmp) / "multi_vdom.conf_SUMMARY.json").read_text())
+            self.assertEqual(doc["schema_version"], F.SCHEMA_VERSION)
+            self.assertEqual(len(doc["findings"]), summary["summary"]["total"])
+            fps = [f["fingerprint"] for f in doc["findings"]]
+            self.assertEqual(len(fps), len(set(fps)))
+            self.assertEqual({f["vdom"] for f in doc["findings"]} >= {"root", "dmz", "global"}, True)
+            self.assertTrue(all(set(f) == set(doc["findings"][0]) for f in doc["findings"]))
+            self.assertNotIn("generated_at", doc["metadata"])
+
+    def test_analyzer_model_command(self):
+        r = subprocess.run([sys.executable, "-m", "analyzer", "model", str(ROOT / "sample_config.conf")],
+                           capture_output=True, text=True, cwd=str(ROOT), timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        data = json.loads(r.stdout)
+        self.assertEqual(data["vendor"], "fortigate")
+        self.assertNotIn("vendor_settings", data["vdoms"][0]["policies"][0])
+
+    def test_analyzer_fortigate_passthrough(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = subprocess.run([sys.executable, "-m", "analyzer", "fortigate", "-c", str(ROOT / "sample_config.conf"),
+                                "-f", "--out-dir", tmp], capture_output=True, text=True, cwd=str(ROOT), timeout=60)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertTrue((Path(tmp) / "sample_config.conf_firewall_policy_report.txt").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

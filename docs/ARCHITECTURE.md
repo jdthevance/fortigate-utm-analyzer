@@ -1,0 +1,73 @@
+# Architecture (build plan step 1, in progress)
+
+How the code is being reorganised into one package. Read `docs/HANDOFF.md`
+for the plan and the reasons behind it.
+
+## Target layout
+
+```
+analyzer/
+  findings.py              typed Finding: the contract for reports, API, history, Go parity
+  model.py                 vendor-neutral model: Device > Vdom > interfaces, zones,
+                           addresses, groups, services, policies, VIPs
+  vendors/
+    fortigate/
+      parser.py            the one FortiOS config parser (VDOM scopes, strict mode, cache)
+      legacy.py            utm.py's block dictionaries, served from the parse tree
+      adapter.py           parse tree -> vendor-neutral model
+  cli.py, __main__.py      python3 -m analyzer {fortigate,policy,fortiweb,model}
+utm.py, fwb.py             compatibility entry points (same commands as before)
+policyaudit/, fwbaudit/    engines, moving into analyzer/ in later step-1 PRs
+```
+
+The core stays standard-library-only. Web, PDF and live collection will be
+optional extras.
+
+## The rules
+
+1. **One parse per configuration.** Every audit reads
+   `analyzer.vendors.fortigate.parser`. `parse_cached()` memoises the tree on
+   the identity of the config text, so the structural check, redaction,
+   legacy block views, BGP/authentication audits and policy analysis share it.
+2. **Strict and lenient from the same parse.** Problems that strict mode
+   rejects are recorded in `Tree.strict_errors`; `utm.py` treats them as
+   errors (as it always has), policy analysis treats them as warnings.
+3. **Findings are typed.** Engines produce `analyzer.findings.Finding`
+   (rule ID, severity, VDOM, object, evidence, controls, fingerprint).
+   `utm.py --findings-json` writes them. Legacy audit domains without rule
+   IDs report `LEGACY.<DOMAIN>` until the rule catalogue (step 2).
+4. **Fingerprints identify a problem on an object**, not its wording, so runs
+   can be compared and waivers matched. Where a legacy domain does not name
+   the object, repeats are numbered and marked `evidence.object_unknown`.
+5. **Vendor-neutral checks read only `analyzer.model`.** Vendor vocabulary is
+   mapped to a small fixed vocabulary; anything else stays in
+   `vendor_settings`.
+6. **No output change without a reviewed golden diff.** `tests/test_golden.py`
+   compares every output file of four fixed runs with `tests/golden/`.
+   Intentional changes: `python3 scripts/golden.py --update`, and the pull
+   request explains the diff.
+
+## Tools
+
+| Command | Use |
+| --- | --- |
+| `python3 scripts/golden.py` | Check outputs against `tests/golden/` (also run by the test suite) |
+| `python3 scripts/golden.py --update` | Re-record after an intentional output change |
+| `python3 scripts/perf.py` | Time and peak memory at 5,000 and 20,000 policies |
+| `python3 -m analyzer model FILE` | Dump the vendor-neutral model as JSON |
+
+## Step 1 progress
+
+- [x] Golden-output harness and multi-VDOM fixture
+- [x] `analyzer` package; one parser (utm.py's tree parser and ~70 text scans replaced)
+- [x] Typed findings, `--findings-json`
+- [x] Vendor-neutral model and FortiGate adapter
+- [ ] Legacy audit domains attach `object` (and VDOM) to every finding — fixes
+      the `object_unknown` repeats; intentional golden diff (HTML `object` field)
+- [ ] Remaining custom text parsers in utm.py (SSL/AV v2, DoS, SD-WAN,
+      certificates, NTP servers, IPS anomalies) read the parse tree
+- [ ] Global-vs-VDOM split done on the tree instead of `split_vdoms()` text,
+      and global findings reported once (known limit after Phase 0)
+- [ ] Move utm.py's audit domains, policyaudit and fwbaudit into `analyzer/`;
+      utm.py, fwb.py and `python3 -m policyaudit` stay as thin wrappers
+- [ ] Policy analysis resolves from `analyzer.model` instead of its own objects

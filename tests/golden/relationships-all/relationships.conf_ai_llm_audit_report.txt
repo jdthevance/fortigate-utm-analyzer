@@ -1,0 +1,90 @@
+================================================================================
+============== AI / LLM APPLICATION SECURITY AUDIT (FortiOS 8.0) ===============
+================================================================================
+
+  This module audits controls over AI/LLM traffic including:
+  ChatGPT, Google Gemini, Claude, Copilot, DeepSeek, and AI APIs.
+  Covers: LLM profiles, DLP coverage, App Control, Web Filter, Data Sovereignty.
+
++---------------------------------------------------------------+
+|                  AI Security Controls Summary                 |
++---------------------------------------------------------------+
+| LLM profiles configured    | 0                                |
+| Policies with LLM profile  | 0/5                              |
+| Policies with DLP profile  | 0/5                              |
+| Policies with CASB profile | 0/5                              |
+| App control profiles       | 0                                |
+| Web filter profiles        | 0                                |
++---------------------------------------------------------------+
+
+────────────────────────────────────────────────────────────────────────────────
+  KNOWN AI SERVICES RISK REFERENCE
+────────────────────────────────────────────────────────────────────────────────
+  AI Service             Severity     Risk
+  ────────────────────── ──────────── ──────────────────────────────────────
+  🔴 DeepSeek AI            CRITICAL     Chinese AI — data sovereignty risk for m
+  🔴 Baidu Ernie            CRITICAL     Chinese AI — data sovereignty concern
+  🔴 Alibaba Qwen           CRITICAL     Chinese AI — data sovereignty concern
+  🔴 Moonshot Kimi          CRITICAL     Chinese AI — data sovereignty concern
+  🟠 OpenAI ChatGPT         HIGH         generative AI with potential data exfilt
+  🟠 OpenAI API             HIGH         direct API access enables large-scale da
+  🟠 Google Gemini          HIGH         Google AI — potential data residency iss
+  🟠 Anthropic Claude       HIGH         AI assistant — sensitive data in prompts
+  🟠 Microsoft Copilot      HIGH         M365 Copilot — may access internal M365 
+  🟠 GitHub Copilot         HIGH         code AI — source code exfiltration risk
+  🟠 Cohere AI              HIGH         enterprise LLM API
+  🟠 Anthropic API          HIGH         direct API access to Claude models
+  🟠 Mistral AI             HIGH         open-weight LLM with API access
+  🟡 Google Bard            MEDIUM       Google AI assistant
+  🟡 Midjourney             MEDIUM       image AI — verify acceptable use policy
+  🟡 Stability AI           MEDIUM       image generation — prompt data sent exte
+  🟡 HuggingFace            MEDIUM       ML model hosting — model/data upload pos
+  🟡 Perplexity AI          MEDIUM       AI search — query data sent externally
+  🟡 Grammarly AI           MEDIUM       text AI — document content sent to cloud
+  🟡 Jasper AI              MEDIUM       marketing AI — content exfiltration poss
+  🟡 Replicate AI           MEDIUM       AI model API platform
+  🟡 Together AI            MEDIUM       LLM inference API
+  🔵 Character.AI           INFO         consumer AI chatbot
+
+────────────────────────────────────────────────────────────────────────────────
+  FINDINGS
+────────────────────────────────────────────────────────────────────────────────
+
+  🟡 [MEDIUM]
+  AI/LLM Audit: no LLM profiles configured (FortiOS 8.0 feature) — AI traffic through this FortiGate has no dedicated inspection. CLI: config llm profile → edit MyLLMProfile → set dlp-check enable → set pii-check enable → set prompt-injection-check enable
+
+  🟡 [MEDIUM]
+  AI/LLM Audit: only 0% of accept policies have DLP profiles — without DLP, users can freely paste source code, customer data, and internal documents into AI services like ChatGPT.
+
+  🟡 [MEDIUM]
+  AI/LLM Audit: NO AI governance controls detected — no LLM profiles, no app control entries for AI tools, no web filter rules for AI sites, no DLP coverage. Users can freely access and submit corporate data to any AI service. Recommended actions:
+    1. Create LLM profile: config llm profile
+    2. Block unapproved AI in web filter URL filter
+    3. Add DLP profiles to internet-bound policies
+    4. Use app control to detect/restrict AI API usage
+
+────────────────────────────────────────────────────────────────────────────────
+  RECOMMENDED AI GOVERNANCE FRAMEWORK
+────────────────────────────────────────────────────────────────────────────────
+
+  1. IDENTIFY: Enable App Control with AI app signatures to see what AI
+     tools your users are already using (monitor mode first).
+
+  2. CLASSIFY: Tier AI services:
+     - Approved corporate tools (M365 Copilot, approved ChatGPT Enterprise)
+     - Conditionally permitted (with DLP + logging)
+     - Blocked (Chinese AI, consumer tools, unapproved APIs)
+
+  3. CONTROL:
+     config llm profile
+         edit Corporate-AI-Policy
+             set dlp-check enable
+             set pii-check enable
+             set prompt-injection-check enable
+             set jailbreak-check enable
+             set log enable
+         next
+     end
+
+  4. BLOCK sovereignty-risk AI via web filter URL filter:
+     deepseek.com, ernie.baidu.com, qwen.ai, kimi.moonshot.cn

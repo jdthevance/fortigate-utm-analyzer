@@ -1,0 +1,33 @@
+[*] Parsing config: <TMP>/relationships.conf
+[*] Parsed: 6 IPv4 policies, 0 IPv6 policies, 0 SSL profiles, 0 AV profiles, 0 VPN tunnels, 0 admins, 4 interfaces, 0 DoS policies
+[+] Firewall policy report     -> <OUT>/relationships.conf_firewall_policy_report.txt
+[+] SSL/SSH inspection report  -> <OUT>/relationships.conf_ssl_inspection_report.txt
+[+] Antivirus report           -> <OUT>/relationships.conf_antivirus_report.txt
+[+] UTM profiles report        -> <OUT>/relationships.conf_utm_profiles_report.txt
+[+] VPN (IPsec) report         -> <OUT>/relationships.conf_vpn_report.txt
+[+] SSL-VPN report             -> <OUT>/relationships.conf_sslvpn_report.txt
+[+] HA report                  -> <OUT>/relationships.conf_ha_report.txt
+[+] Logging report             -> <OUT>/relationships.conf_logging_report.txt
+[+] DoS policy report          -> <OUT>/relationships.conf_dos_policy_report.txt
+[+] Anti-DoS full audit report -> <OUT>/relationships.conf_antidos_report.txt
+    DoS Protection Score: 2.7/10 — POOR
+[+] System hardening report    -> <OUT>/relationships.conf_system_report.txt
+[+] Policy intelligence report -> <OUT>/relationships.conf_policy_intelligence_report.txt
+[+] Unused objects report      -> <OUT>/relationships.conf_unused_objects_report.txt
+[+] VIP security report        -> <OUT>/relationships.conf_vip_security_report.txt
+[+] SD-WAN report              -> <OUT>/relationships.conf_sdwan_report.txt
+[+] Interface exposure report  -> <OUT>/relationships.conf_interface_exposure_report.txt
+[+] Certificate audit report   -> <OUT>/relationships.conf_certificate_report.txt
+[+] Fabric connector report    -> <OUT>/relationships.conf_fabric_connector_report.txt
+[+] AI/LLM audit report        -> <OUT>/relationships.conf_ai_llm_audit_report.txt
+[+] BGP Security                -> <OUT>/relationships.conf_bgp_security_report.txt
+[+] RADIUS                      -> <OUT>/relationships.conf_radius_report.txt
+[+] LDAP                        -> <OUT>/relationships.conf_ldap_report.txt
+[+] SAML                        -> <OUT>/relationships.conf_saml_report.txt
+[+] Policy analysis report     -> <OUT>/relationships.conf_policy_analysis_report.txt
+[+] Policy analysis JSON       -> <OUT>/relationships.conf_policy_analysis.json
+[+] Executive summary          -> <OUT>/relationships.conf_SUMMARY.txt
+[+] Summary JSON               -> <OUT>/relationships.conf_SUMMARY.json
+
+    Risk Rating : CRITICAL   Score : 341.5
+    CRITICAL: 1  HIGH: 38  MEDIUM: 48  INFO: 91

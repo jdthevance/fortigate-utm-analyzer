@@ -1,0 +1,34 @@
+[*] Parsing config: <TMP>/sample_config.conf
+[*] Parsed: 3 IPv4 policies, 0 IPv6 policies, 2 SSL profiles, 1 AV profiles, 1 VPN tunnels, 2 admins, 3 interfaces, 0 DoS policies
+[+] Firewall policy report     -> <OUT>/sample_config.conf_firewall_policy_report.txt
+[+] SSL/SSH inspection report  -> <OUT>/sample_config.conf_ssl_inspection_report.txt
+[+] Antivirus report           -> <OUT>/sample_config.conf_antivirus_report.txt
+[+] UTM profiles report        -> <OUT>/sample_config.conf_utm_profiles_report.txt
+[+] VPN (IPsec) report         -> <OUT>/sample_config.conf_vpn_report.txt
+[+] SSL-VPN report             -> <OUT>/sample_config.conf_sslvpn_report.txt
+[+] HA report                  -> <OUT>/sample_config.conf_ha_report.txt
+[+] Logging report             -> <OUT>/sample_config.conf_logging_report.txt
+[+] DoS policy report          -> <OUT>/sample_config.conf_dos_policy_report.txt
+[+] Anti-DoS full audit report -> <OUT>/sample_config.conf_antidos_report.txt
+    DoS Protection Score: 0.0/10 — CRITICAL — NO EFFECTIVE DoS PROTECTION
+[+] System hardening report    -> <OUT>/sample_config.conf_system_report.txt
+[+] Policy intelligence report -> <OUT>/sample_config.conf_policy_intelligence_report.txt
+[+] Unused objects report      -> <OUT>/sample_config.conf_unused_objects_report.txt
+[+] VIP security report        -> <OUT>/sample_config.conf_vip_security_report.txt
+[+] SD-WAN report              -> <OUT>/sample_config.conf_sdwan_report.txt
+[+] Interface exposure report  -> <OUT>/sample_config.conf_interface_exposure_report.txt
+[+] Certificate audit report   -> <OUT>/sample_config.conf_certificate_report.txt
+[+] Fabric connector report    -> <OUT>/sample_config.conf_fabric_connector_report.txt
+[+] AI/LLM audit report        -> <OUT>/sample_config.conf_ai_llm_audit_report.txt
+[+] BGP Security                -> <OUT>/sample_config.conf_bgp_security_report.txt
+[+] RADIUS                      -> <OUT>/sample_config.conf_radius_report.txt
+[+] LDAP                        -> <OUT>/sample_config.conf_ldap_report.txt
+[+] SAML                        -> <OUT>/sample_config.conf_saml_report.txt
+[+] Policy analysis report     -> <OUT>/sample_config.conf_policy_analysis_report.txt
+[+] Policy analysis JSON       -> <OUT>/sample_config.conf_policy_analysis.json
+[+] Offline HTML dashboard     -> <OUT>/sample_config.conf_REPORT.html
+[+] Executive summary          -> <OUT>/sample_config.conf_SUMMARY.txt
+[+] Summary JSON               -> <OUT>/sample_config.conf_SUMMARY.json
+
+    Risk Rating : CRITICAL   Score : 920.0
+    CRITICAL: 22  HIGH: 83  MEDIUM: 117  INFO: 102

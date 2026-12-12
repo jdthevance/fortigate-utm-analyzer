@@ -1,0 +1,22 @@
+FortiGate SSL-VPN Security Audit
+================================================================================
+
+─── SSL-VPN Global Settings ───────────────────────────────────────────────────
++-----------------------------------------------------------+
+| Status                 |                                  |
+| Port                   |                                  |
+| Server Certificate     |                                  |
+| TLS 1.0                |                                  |
+| TLS 1.1                |                                  |
+| TLS 1.2                |                                  |
+| Login Attempt Limit    |                                  |
+| Login Block Time       |                                  |
+| Idle Timeout           |                                  |
+| Auth Timeout           |                                  |
+| Client Certificate     |                                  |
+| Source Address         |                                  |
+| DTLS Tunnel            |                                  |
++-----------------------------------------------------------+
+Findings:
+  - None detected.
+

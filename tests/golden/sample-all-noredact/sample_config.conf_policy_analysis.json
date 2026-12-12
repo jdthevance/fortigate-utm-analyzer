@@ -1,0 +1,363 @@
+{
+  "tool": "policyaudit",
+  "version": "1.0.0",
+  "generated": "<TIMESTAMP>",
+  "config": "<TMP>/sample_config.conf",
+  "complete": true,
+  "parse_errors": [],
+  "parse_warnings": [],
+  "hit_counts": {
+    "source": null,
+    "window_days": null
+  },
+  "elapsed_seconds": <ELAPSED>,
+  "counts": {
+    "CRITICAL": 1,
+    "HIGH": 5,
+    "MEDIUM": 3,
+    "INFO": 5
+  },
+  "vdoms": [
+    {
+      "vdom": "root",
+      "policies": {
+        "firewall policy": 3
+      },
+      "enabled": 2,
+      "relations": {
+        "firewall policy": {
+          "pairs_compared": 0
+        }
+      },
+      "relationships": [],
+      "unresolved_names": [],
+      "internet_interfaces": [
+        "virtual-wan-link",
+        "wan1"
+      ],
+      "internet_guessed_from_names": false,
+      "trust_levels": {
+        "dmz": "dmz",
+        "port1": "internal",
+        "virtual-wan-link": "internet",
+        "wan1": "internet"
+      },
+      "exposure_ranking": [
+        {
+          "policy": "2",
+          "name": "Internet_to_DMZ",
+          "score": 70.0,
+          "source": {
+            "trust": "internet",
+            "addresses": 4294967296,
+            "factor": 1.0
+          },
+          "destination": {
+            "trust": "dmz",
+            "addresses": 4294967296,
+            "factor": 0.7,
+            "in_connected_subnets": 256
+          },
+          "service": {
+            "description": "all protocols",
+            "factor": 1.0
+          },
+          "mitigation": 1.0,
+          "activity": "config only (no hit counts)"
+        },
+        {
+          "policy": "1",
+          "name": "LAN_to_Internet",
+          "score": 12.0,
+          "source": {
+            "trust": "internal",
+            "addresses": 4294967296,
+            "factor": 0.4
+          },
+          "destination": {
+            "trust": "internet",
+            "addresses": 4294967296,
+            "factor": 0.3,
+            "in_connected_subnets": 256
+          },
+          "service": {
+            "description": "all protocols",
+            "factor": 1.0
+          },
+          "mitigation": 1.0,
+          "activity": "config only (no hit counts)"
+        }
+      ],
+      "ordering_suggestions": [],
+      "coverage": {
+        "accept": 2,
+        "utm_enabled": 0,
+        "with_ips": 0,
+        "with_av": 0,
+        "deep_ssl": 0
+      },
+      "hit_counts": {}
+    }
+  ],
+  "findings": [
+    {
+      "rule_id": "INET-INBOUND-OPEN",
+      "severity": "CRITICAL",
+      "title": "Policy #2 ('Internet_to_DMZ') lets anyone on the internet reach any address behind dmz on any service",
+      "vdom": "root",
+      "category": "Internet access",
+      "policies": [
+        "2"
+      ],
+      "objects": [
+        "all"
+      ],
+      "detail": "Inbound from wan1 with source 'any' and no VIP (port-forward) in the destination.",
+      "recommendation": "Publish only specific servers through VIPs, restrict the source where possible, and remove broad inbound rules.",
+      "evidence": {},
+      "validation": "",
+      "cli": ""
+    },
+    {
+      "rule_id": "INET-OUTBOUND-OPEN",
+      "severity": "HIGH",
+      "title": "Unrestricted internet access: policy #1 ('LAN_to_Internet') lets any source reach any internet host on any service",
+      "vdom": "root",
+      "category": "Internet access",
+      "policies": [
+        "1"
+      ],
+      "objects": [
+        "all"
+      ],
+      "detail": "Source: 4,294,967,296 addresses via port1. Not all of IPS, antivirus and web filtering are applied, so malware downloads, command-and-control and data exfiltration are unchecked.",
+      "recommendation": "Allow web (HTTP/HTTPS) and DNS through inspected rules, and allow other services only to the destinations that need them.",
+      "evidence": {
+        "inspected": false
+      },
+      "validation": "",
+      "cli": ""
+    },
+    {
+      "rule_id": "LOG-NONE",
+      "severity": "HIGH",
+      "title": "Policy #1 ('LAN_to_Internet') accepts traffic without logging it",
+      "vdom": "root",
+      "category": "Logging",
+      "policies": [
+        "1"
+      ],
+      "objects": [],
+      "detail": "logtraffic is disable: no record of who connected where, which blocks incident investigation.",
+      "recommendation": "Set logtraffic all (or at least utm).",
+      "evidence": {},
+      "validation": "",
+      "cli": "config firewall policy\n    edit 1\n        set logtraffic all\n    next\nend"
+    },
+    {
+      "rule_id": "SVC-ALL",
+      "severity": "HIGH",
+      "title": "Policy #2 ('Internet_to_DMZ') allows all services from the internet",
+      "vdom": "root",
+      "category": "Service exposure",
+      "policies": [
+        "2"
+      ],
+      "objects": [
+        "ALL"
+      ],
+      "detail": "Every protocol and port is allowed from all to all.",
+      "recommendation": "Replace ALL with the specific services the application needs.",
+      "evidence": {},
+      "validation": "",
+      "cli": ""
+    },
+    {
+      "rule_id": "INSPECT-NONE",
+      "severity": "HIGH",
+      "title": "Policy #1 ('LAN_to_Internet') accepts traffic with no security inspection",
+      "vdom": "root",
+      "category": "UTM inspection",
+      "policies": [
+        "1"
+      ],
+      "objects": [],
+      "detail": "port1 -> wan1 on ALL. Without utm-status enable, IPS, antivirus and other profiles do not run.",
+      "recommendation": "Enable UTM and apply at least an IPS sensor and antivirus.",
+      "evidence": {
+        "profiles_set_but_ignored": []
+      },
+      "validation": "",
+      "cli": ""
+    },
+    {
+      "rule_id": "INSPECT-NONE",
+      "severity": "HIGH",
+      "title": "Policy #2 ('Internet_to_DMZ') accepts traffic with no security inspection",
+      "vdom": "root",
+      "category": "UTM inspection",
+      "policies": [
+        "2"
+      ],
+      "objects": [],
+      "detail": "wan1 -> dmz on ALL. Without utm-status enable, IPS, antivirus and other profiles do not run.",
+      "recommendation": "Enable UTM and apply at least an IPS sensor and antivirus.",
+      "evidence": {
+        "profiles_set_but_ignored": []
+      },
+      "validation": "",
+      "cli": ""
+    },
+    {
+      "rule_id": "EXPOSURE-SCORE",
+      "severity": "MEDIUM",
+      "title": "Policy #2 ('Internet_to_DMZ') has exposure score 70/100: internet (4,294,967,296 addresses) to dmz (4,294,967,296 addresses) on all protocols",
+      "vdom": "root",
+      "category": "Exposure risk",
+      "policies": [
+        "2"
+      ],
+      "objects": [],
+      "detail": "Mitigation factor 1.0 (1.0 = no inspection). Activity: config only (no hit counts).",
+      "recommendation": "Reduce the source, destination or services, or add inspection. Highest scores first.",
+      "evidence": {
+        "policy": "2",
+        "name": "Internet_to_DMZ",
+        "score": 70.0,
+        "source": {
+          "trust": "internet",
+          "addresses": 4294967296,
+          "factor": 1.0
+        },
+        "destination": {
+          "trust": "dmz",
+          "addresses": 4294967296,
+          "factor": 0.7,
+          "in_connected_subnets": 256
+        },
+        "service": {
+          "description": "all protocols",
+          "factor": 1.0
+        },
+        "mitigation": 1.0,
+        "activity": "config only (no hit counts)"
+      },
+      "validation": "",
+      "cli": ""
+    },
+    {
+      "rule_id": "LOG-IMPLICIT-DENY",
+      "severity": "MEDIUM",
+      "title": "Traffic dropped by the implicit deny rule is not logged",
+      "vdom": "root",
+      "category": "Logging",
+      "policies": [],
+      "objects": [],
+      "detail": "config log setting: fwpolicy-implicit-log is not enable.",
+      "recommendation": "Enable it to see traffic no policy allows.",
+      "evidence": {},
+      "validation": "",
+      "cli": "config log setting\n    set fwpolicy-implicit-log enable\nend"
+    },
+    {
+      "rule_id": "SVC-ALL",
+      "severity": "MEDIUM",
+      "title": "Policy #1 ('LAN_to_Internet') allows all services from internal networks",
+      "vdom": "root",
+      "category": "Service exposure",
+      "policies": [
+        "1"
+      ],
+      "objects": [
+        "ALL"
+      ],
+      "detail": "Every protocol and port is allowed from all to all.",
+      "recommendation": "Replace ALL with the specific services the application needs.",
+      "evidence": {},
+      "validation": "",
+      "cli": ""
+    },
+    {
+      "rule_id": "LOG-UTM-ONLY",
+      "severity": "INFO",
+      "title": "1 accept policy logs only security events, not every session",
+      "vdom": "root",
+      "category": "Logging",
+      "policies": [
+        "2"
+      ],
+      "objects": [],
+      "detail": "Policies: #2 ('Internet_to_DMZ'). Sessions with no security event leave no log.",
+      "recommendation": "Use logtraffic all on rules where you need full flow records.",
+      "evidence": {},
+      "validation": "",
+      "cli": ""
+    },
+    {
+      "rule_id": "PERM-ANY-DST",
+      "severity": "INFO",
+      "title": "Policy #2 ('Internet_to_DMZ') uses 'all' as destination",
+      "vdom": "root",
+      "category": "Permissive objects",
+      "policies": [
+        "2"
+      ],
+      "objects": [
+        "all"
+      ],
+      "detail": "Also scored by the legacy firewall policy audit (-f).",
+      "recommendation": "Restrict the destination to the networks that need this rule.",
+      "evidence": {},
+      "validation": "",
+      "cli": ""
+    },
+    {
+      "rule_id": "PERM-ANY-SRC",
+      "severity": "INFO",
+      "title": "Policy #1 ('LAN_to_Internet') uses 'all' as source",
+      "vdom": "root",
+      "category": "Permissive objects",
+      "policies": [
+        "1"
+      ],
+      "objects": [
+        "all"
+      ],
+      "detail": "Also scored by the legacy firewall policy audit (-f).",
+      "recommendation": "Restrict the source to the networks that need this rule.",
+      "evidence": {},
+      "validation": "",
+      "cli": ""
+    },
+    {
+      "rule_id": "POL-DISABLED",
+      "severity": "INFO",
+      "title": "Policy #3 ('Management_Access') is disabled",
+      "vdom": "root",
+      "category": "Unused policies",
+      "policies": [
+        "3"
+      ],
+      "objects": [],
+      "detail": "",
+      "recommendation": "Removal candidate, after validation. Unvalidated: no hit counts were imported, so actual traffic use is unknown. Re-run with --hitcounts before removing anything.",
+      "evidence": {},
+      "validation": "unvalidated",
+      "cli": ""
+    },
+    {
+      "rule_id": "USAGE-NEEDS-HITS",
+      "severity": "INFO",
+      "title": "Unused-policy detection did not run: no hit counts imported",
+      "vdom": "root",
+      "category": "Unused policies",
+      "policies": [],
+      "objects": [],
+      "detail": "The config shows what rules allow, not what traffic uses them.",
+      "recommendation": "Export policy hit counts (FortiGate GUI, REST API /api/v2/monitor/firewall/policy, or FortiManager) and re-run with --hitcounts FILE --hit-window-days N.",
+      "evidence": {},
+      "validation": "",
+      "cli": ""
+    }
+  ]
+}

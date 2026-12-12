@@ -1,0 +1,352 @@
+FortiGate Firewall Policy Security Audit
+================================================================================
+
+─── Overview ──────────────────────────────────────────────────────────────────
+Total policies: IPv4=6, IPv6=0
+
+─── Policy 10: LAN-any (IPv4) ─────────────────────────────────────────────────
++-----------------------------------------------------------+
+| Policy ID              | 10                               |
+| Name                   | LAN-any                          |
+| Version                | IPv4                             |
+| Status                 | enable                           |
+| Action                 | accept                           |
+| Src Interface          | internal                         |
+| Dst Interface          | servers                          |
+| Src Address            | LAN                              |
+| Dst Address            | all                              |
+| Service                | ALL                              |
+| Schedule               | always                           |
+| NAT                    |                                  |
+| Anti-Replay            | enable                           |
+| Inspection Mode        | flow                             |
+| UTM Status             |                                  |
+| IPS Sensor             |                                  |
+| AV Profile             |                                  |
+| Web Filter             |                                  |
+| DNS Filter             |                                  |
+| App Control            |                                  |
+| SSL/SSH Profile        |                                  |
+| DLP Profile            |                                  |
+| CASB Profile           |                                  |
+| WAF Profile            |                                  |
+| Email Filter           |                                  |
+| File Filter            |                                  |
+| Virtual Patch          |                                  |
+| LLM Profile            |                                  |
+| SSH Filter             |                                  |
+| Log Traffic            | all                              |
+| Log Start              |                                  |
+| Log HTTP Txn           |                                  |
+| Policy Expiry          |                                  |
+| ZTNA Status            |                                  |
+| Reputation Min         |                                  |
+| Comments               |                                  |
++-----------------------------------------------------------+
+Findings:
+  [HIGH] UTM disabled on accept policy — all security profiles bypassed.
+  [HIGH] No IPS sensor or virtual-patch profile — exploit traffic uninspected.
+  [HIGH] No antivirus profile — malware passes through undetected.
+  [HIGH] No SSL/SSH inspection profile — encrypted threats bypass all UTM.
+  [MEDIUM] No web filter profile — malicious/uncategorized URLs allowed.
+  [MEDIUM] No DNS filter — DNS-based C2, tunnelling, malware domains unblocked.
+  [MEDIUM] No application control — risky/shadow-IT apps may run freely.
+  [MEDIUM] No DLP profile — data exfiltration risk unaddressed.
+  [INFO] No CASB profile — unsanctioned cloud service usage not monitored.
+  [INFO] No WAF profile — web application layer attacks not inspected.
+  [INFO] No email filter profile — if email flows through this policy, spam/phishing uninspected.
+  [INFO] No file-filter profile — dangerous file types (executables, scripts) not blocked by policy.
+  [INFO] No virtual-patch profile — newly disclosed CVEs not virtually patched.
+  [INFO] No LLM profile (FortiOS 8.0) — AI/LLM traffic not inspected for data leakage.
+  [MEDIUM] Service is ALL — restrict to required protocols only.
+  [INFO] ZTNA not enabled on this policy — consider Zero Trust enforcement.
+  [INFO] reputation-minimum not set — FortiGuard IP reputation not enforced.
+  [INFO] logtraffic-start disabled — session start events not recorded.
+  [INFO] log-http-transaction disabled — HTTP request details not captured.
+  [INFO] No policy comment — undocumented rules are an audit and compliance risk.
+  [INFO] NAT disabled — verify internal IPs are not exposed.
+
+─── Policy 20: LAN-critical-https (IPv4) ──────────────────────────────────────
++-----------------------------------------------------------+
+| Policy ID              | 20                               |
+| Name                   | LAN-critical-https               |
+| Version                | IPv4                             |
+| Status                 | enable                           |
+| Action                 | accept                           |
+| Src Interface          | internal                         |
+| Dst Interface          | servers                          |
+| Src Address            | LAN                              |
+| Dst Address            | Critical-Servers                 |
+| Service                | HTTPS                            |
+| Schedule               | always                           |
+| NAT                    |                                  |
+| Anti-Replay            | enable                           |
+| Inspection Mode        | flow                             |
+| UTM Status             | enable                           |
+| IPS Sensor             | default                          |
+| AV Profile             |                                  |
+| Web Filter             |                                  |
+| DNS Filter             |                                  |
+| App Control            |                                  |
+| SSL/SSH Profile        |                                  |
+| DLP Profile            |                                  |
+| CASB Profile           |                                  |
+| WAF Profile            |                                  |
+| Email Filter           |                                  |
+| File Filter            |                                  |
+| Virtual Patch          |                                  |
+| LLM Profile            |                                  |
+| SSH Filter             |                                  |
+| Log Traffic            | all                              |
+| Log Start              |                                  |
+| Log HTTP Txn           |                                  |
+| Policy Expiry          |                                  |
+| ZTNA Status            |                                  |
+| Reputation Min         |                                  |
+| Comments               |                                  |
++-----------------------------------------------------------+
+Findings:
+  [HIGH] No antivirus profile — malware passes through undetected.
+  [HIGH] No SSL/SSH inspection profile — encrypted threats bypass all UTM.
+  [MEDIUM] No web filter profile — malicious/uncategorized URLs allowed.
+  [MEDIUM] No DNS filter — DNS-based C2, tunnelling, malware domains unblocked.
+  [MEDIUM] No application control — risky/shadow-IT apps may run freely.
+  [MEDIUM] No DLP profile — data exfiltration risk unaddressed.
+  [INFO] No CASB profile — unsanctioned cloud service usage not monitored.
+  [INFO] No WAF profile — web application layer attacks not inspected.
+  [INFO] No email filter profile — if email flows through this policy, spam/phishing uninspected.
+  [INFO] No file-filter profile — dangerous file types (executables, scripts) not blocked by policy.
+  [INFO] No virtual-patch profile — newly disclosed CVEs not virtually patched.
+  [INFO] No LLM profile (FortiOS 8.0) — AI/LLM traffic not inspected for data leakage.
+  [INFO] ZTNA not enabled on this policy — consider Zero Trust enforcement.
+  [INFO] reputation-minimum not set — FortiGuard IP reputation not enforced.
+  [INFO] logtraffic-start disabled — session start events not recorded.
+  [INFO] log-http-transaction disabled — HTTP request details not captured.
+  [INFO] No policy comment — undocumented rules are an audit and compliance risk.
+  [INFO] NAT disabled — verify internal IPs are not exposed.
+
+─── Policy 30: Guest-to-internal (IPv4) ───────────────────────────────────────
++-----------------------------------------------------------+
+| Policy ID              | 30                               |
+| Name                   | Guest-to-internal                |
+| Version                | IPv4                             |
+| Status                 | enable                           |
+| Action                 | accept                           |
+| Src Interface          | Guest-WiFi                       |
+| Dst Interface          | LAN-Zone                         |
+| Src Address            | Guest-Net                        |
+| Dst Address            | Internal-Network                 |
+| Service                | ALL                              |
+| Schedule               | always                           |
+| NAT                    |                                  |
+| Anti-Replay            | enable                           |
+| Inspection Mode        | flow                             |
+| UTM Status             |                                  |
+| IPS Sensor             |                                  |
+| AV Profile             |                                  |
+| Web Filter             |                                  |
+| DNS Filter             |                                  |
+| App Control            |                                  |
+| SSL/SSH Profile        |                                  |
+| DLP Profile            |                                  |
+| CASB Profile           |                                  |
+| WAF Profile            |                                  |
+| Email Filter           |                                  |
+| File Filter            |                                  |
+| Virtual Patch          |                                  |
+| LLM Profile            |                                  |
+| SSH Filter             |                                  |
+| Log Traffic            | all                              |
+| Log Start              |                                  |
+| Log HTTP Txn           |                                  |
+| Policy Expiry          |                                  |
+| ZTNA Status            |                                  |
+| Reputation Min         |                                  |
+| Comments               |                                  |
++-----------------------------------------------------------+
+Findings:
+  [HIGH] UTM disabled on accept policy — all security profiles bypassed.
+  [HIGH] No IPS sensor or virtual-patch profile — exploit traffic uninspected.
+  [HIGH] No antivirus profile — malware passes through undetected.
+  [HIGH] No SSL/SSH inspection profile — encrypted threats bypass all UTM.
+  [MEDIUM] No web filter profile — malicious/uncategorized URLs allowed.
+  [MEDIUM] No DNS filter — DNS-based C2, tunnelling, malware domains unblocked.
+  [MEDIUM] No application control — risky/shadow-IT apps may run freely.
+  [MEDIUM] No DLP profile — data exfiltration risk unaddressed.
+  [INFO] No CASB profile — unsanctioned cloud service usage not monitored.
+  [INFO] No WAF profile — web application layer attacks not inspected.
+  [INFO] No email filter profile — if email flows through this policy, spam/phishing uninspected.
+  [INFO] No file-filter profile — dangerous file types (executables, scripts) not blocked by policy.
+  [INFO] No virtual-patch profile — newly disclosed CVEs not virtually patched.
+  [INFO] No LLM profile (FortiOS 8.0) — AI/LLM traffic not inspected for data leakage.
+  [MEDIUM] Service is ALL — restrict to required protocols only.
+  [INFO] ZTNA not enabled on this policy — consider Zero Trust enforcement.
+  [INFO] reputation-minimum not set — FortiGuard IP reputation not enforced.
+  [INFO] logtraffic-start disabled — session start events not recorded.
+  [INFO] log-http-transaction disabled — HTTP request details not captured.
+  [INFO] No policy comment — undocumented rules are an audit and compliance risk.
+  [INFO] NAT disabled — verify internal IPs are not exposed.
+
+─── Policy 40: block-rdp-to-apps (IPv4) ───────────────────────────────────────
++-----------------------------------------------------------+
+| Policy ID              | 40                               |
+| Name                   | block-rdp-to-apps                |
+| Version                | IPv4                             |
+| Status                 | enable                           |
+| Action                 | deny                             |
+| Src Interface          | internal                         |
+| Dst Interface          | servers                          |
+| Src Address            | LAN                              |
+| Dst Address            | App-Servers                      |
+| Service                | RDP                              |
+| Schedule               | always                           |
+| NAT                    |                                  |
+| Anti-Replay            | enable                           |
+| Inspection Mode        | flow                             |
+| UTM Status             |                                  |
+| IPS Sensor             |                                  |
+| AV Profile             |                                  |
+| Web Filter             |                                  |
+| DNS Filter             |                                  |
+| App Control            |                                  |
+| SSL/SSH Profile        |                                  |
+| DLP Profile            |                                  |
+| CASB Profile           |                                  |
+| WAF Profile            |                                  |
+| Email Filter           |                                  |
+| File Filter            |                                  |
+| Virtual Patch          |                                  |
+| LLM Profile            |                                  |
+| SSH Filter             |                                  |
+| Log Traffic            | all                              |
+| Log Start              |                                  |
+| Log HTTP Txn           |                                  |
+| Policy Expiry          |                                  |
+| ZTNA Status            |                                  |
+| Reputation Min         |                                  |
+| Comments               |                                  |
++-----------------------------------------------------------+
+Findings:
+  [INFO] logtraffic-start disabled — session start events not recorded.
+  [INFO] No policy comment — undocumented rules are an audit and compliance risk.
+
+─── Policy 50: dup-of-20 (IPv4) ───────────────────────────────────────────────
++-----------------------------------------------------------+
+| Policy ID              | 50                               |
+| Name                   | dup-of-20                        |
+| Version                | IPv4                             |
+| Status                 | enable                           |
+| Action                 | accept                           |
+| Src Interface          | internal                         |
+| Dst Interface          | servers                          |
+| Src Address            | LAN                              |
+| Dst Address            | Critical-Servers                 |
+| Service                | HTTPS                            |
+| Schedule               | always                           |
+| NAT                    |                                  |
+| Anti-Replay            | enable                           |
+| Inspection Mode        | flow                             |
+| UTM Status             | enable                           |
+| IPS Sensor             | default                          |
+| AV Profile             |                                  |
+| Web Filter             |                                  |
+| DNS Filter             |                                  |
+| App Control            |                                  |
+| SSL/SSH Profile        |                                  |
+| DLP Profile            |                                  |
+| CASB Profile           |                                  |
+| WAF Profile            |                                  |
+| Email Filter           |                                  |
+| File Filter            |                                  |
+| Virtual Patch          |                                  |
+| LLM Profile            |                                  |
+| SSH Filter             |                                  |
+| Log Traffic            | all                              |
+| Log Start              |                                  |
+| Log HTTP Txn           |                                  |
+| Policy Expiry          |                                  |
+| ZTNA Status            |                                  |
+| Reputation Min         |                                  |
+| Comments               |                                  |
++-----------------------------------------------------------+
+Findings:
+  [HIGH] No antivirus profile — malware passes through undetected.
+  [HIGH] No SSL/SSH inspection profile — encrypted threats bypass all UTM.
+  [MEDIUM] No web filter profile — malicious/uncategorized URLs allowed.
+  [MEDIUM] No DNS filter — DNS-based C2, tunnelling, malware domains unblocked.
+  [MEDIUM] No application control — risky/shadow-IT apps may run freely.
+  [MEDIUM] No DLP profile — data exfiltration risk unaddressed.
+  [INFO] No CASB profile — unsanctioned cloud service usage not monitored.
+  [INFO] No WAF profile — web application layer attacks not inspected.
+  [INFO] No email filter profile — if email flows through this policy, spam/phishing uninspected.
+  [INFO] No file-filter profile — dangerous file types (executables, scripts) not blocked by policy.
+  [INFO] No virtual-patch profile — newly disclosed CVEs not virtually patched.
+  [INFO] No LLM profile (FortiOS 8.0) — AI/LLM traffic not inspected for data leakage.
+  [INFO] ZTNA not enabled on this policy — consider Zero Trust enforcement.
+  [INFO] reputation-minimum not set — FortiGuard IP reputation not enforced.
+  [INFO] logtraffic-start disabled — session start events not recorded.
+  [INFO] log-http-transaction disabled — HTTP request details not captured.
+  [INFO] No policy comment — undocumented rules are an audit and compliance risk.
+  [INFO] NAT disabled — verify internal IPs are not exposed.
+
+─── Policy 60: internet (IPv4) ────────────────────────────────────────────────
++-----------------------------------------------------------+
+| Policy ID              | 60                               |
+| Name                   | internet                         |
+| Version                | IPv4                             |
+| Status                 | enable                           |
+| Action                 | accept                           |
+| Src Interface          | internal                         |
+| Dst Interface          | wan1                             |
+| Src Address            | Everything-Internal              |
+| Dst Address            | all                              |
+| Service                | ALL                              |
+| Schedule               | always                           |
+| NAT                    | enable                           |
+| Anti-Replay            | enable                           |
+| Inspection Mode        | flow                             |
+| UTM Status             |                                  |
+| IPS Sensor             |                                  |
+| AV Profile             |                                  |
+| Web Filter             |                                  |
+| DNS Filter             |                                  |
+| App Control            |                                  |
+| SSL/SSH Profile        |                                  |
+| DLP Profile            |                                  |
+| CASB Profile           |                                  |
+| WAF Profile            |                                  |
+| Email Filter           |                                  |
+| File Filter            |                                  |
+| Virtual Patch          |                                  |
+| LLM Profile            |                                  |
+| SSH Filter             |                                  |
+| Log Traffic            | disable                          |
+| Log Start              |                                  |
+| Log HTTP Txn           |                                  |
+| Policy Expiry          |                                  |
+| ZTNA Status            |                                  |
+| Reputation Min         |                                  |
+| Comments               |                                  |
++-----------------------------------------------------------+
+Findings:
+  [HIGH] UTM disabled on accept policy — all security profiles bypassed.
+  [HIGH] No IPS sensor or virtual-patch profile — exploit traffic uninspected.
+  [HIGH] No antivirus profile — malware passes through undetected.
+  [HIGH] No SSL/SSH inspection profile — encrypted threats bypass all UTM.
+  [MEDIUM] No web filter profile — malicious/uncategorized URLs allowed.
+  [MEDIUM] No DNS filter — DNS-based C2, tunnelling, malware domains unblocked.
+  [MEDIUM] No application control — risky/shadow-IT apps may run freely.
+  [MEDIUM] No DLP profile — data exfiltration risk unaddressed.
+  [INFO] No CASB profile — unsanctioned cloud service usage not monitored.
+  [INFO] No WAF profile — web application layer attacks not inspected.
+  [INFO] No email filter profile — if email flows through this policy, spam/phishing uninspected.
+  [INFO] No file-filter profile — dangerous file types (executables, scripts) not blocked by policy.
+  [INFO] No virtual-patch profile — newly disclosed CVEs not virtually patched.
+  [INFO] No LLM profile (FortiOS 8.0) — AI/LLM traffic not inspected for data leakage.
+  [MEDIUM] Service is ALL — restrict to required protocols only.
+  [INFO] ZTNA not enabled on this policy — consider Zero Trust enforcement.
+  [INFO] reputation-minimum not set — FortiGuard IP reputation not enforced.
+  [HIGH] Traffic logging disabled — no visibility into flows matched by this policy.
+  [INFO] logtraffic-start disabled — session start events not recorded.
+  [INFO] log-http-transaction disabled — HTTP request details not captured.
+  [INFO] No policy comment — undocumented rules are an audit and compliance risk.

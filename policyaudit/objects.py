@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Set, Tuple
 
 from . import netset as ns
-from .config import Node, Scope
+from analyzer.vendors.fortigate.parser import Node, Scope
 from .netset import EMPTY, IntervalSet
 
 # Predefined services, used only when the backup does not define them.

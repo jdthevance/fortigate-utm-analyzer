@@ -1,0 +1,80 @@
+================================================================================
+====================== FIREWALL POLICY INTELLIGENCE AUDIT ======================
+================================================================================
+
+────────────────────────────────────────────────────────────────────────────────
+  POLICY COVERAGE STATISTICS
+────────────────────────────────────────────────────────────────────────────────
+
++-----------------------------------------------------------------+
+|                    Security Profile Coverage                    |
++-----------------------------------------------------------------+
+| Total policies               | 6                                |
+|   Accept                     | 5                                |
+|   Deny/Drop                  | 1                                |
+|   Disabled                   | 0                                |
+|   No comment/description     | 6                                |
+| ANY-ANY-ANY accept rules     | 0                                |
+| NAT disabled (accept)        | 4                                |
+| Packet capture enabled       | 0                                |
+| ──────────────────────────── | ──────────────────────────────   |
+| WITH IPS sensor              | 2/5 (40%)                        |
+| WITHOUT IPS sensor           | 3/5 (60%)                        |
+| WITH SSL inspection          | 0/5 (0%)                         |
+| WITHOUT SSL inspection       | 5/5 (100%)                       |
+| WITH Antivirus               | 0/5 (0%)                         |
+| WITH Web Filter              | 0/5 (0%)                         |
+| WITH DNS Filter              | 0/5 (0%)                         |
+| WITH App Control             | 0/5 (0%)                         |
+| WITH DLP Profile             | 0/5 (0%)                         |
+| WITH WAF Profile             | 0/5 (0%)                         |
+| WITH CASB Profile            | 0/5 (0%)                         |
+| WITH Virtual Patch           | 0/5 (0%)                         |
+| WITH LLM Profile             | 0/5 (0%)                         |
+| WITH Logging                 | 4/5 (80%)                        |
++-----------------------------------------------------------------+
+
+  Coverage Bars (accept policies):
+  IPS            [████████░░░░░░░░░░░░]  40%  (2/5)
+  SSL Inspect    [░░░░░░░░░░░░░░░░░░░░]   0%  (0/5)
+  Antivirus      [░░░░░░░░░░░░░░░░░░░░]   0%  (0/5)
+  Web Filter     [░░░░░░░░░░░░░░░░░░░░]   0%  (0/5)
+  App Control    [░░░░░░░░░░░░░░░░░░░░]   0%  (0/5)
+  Logging        [████████████████░░░░]  80%  (4/5)
+  DLP            [░░░░░░░░░░░░░░░░░░░░]   0%  (0/5)
+  WAF            [░░░░░░░░░░░░░░░░░░░░]   0%  (0/5)
+
+  Coverage Findings:
+  🟠 [HIGH] Coverage: only 40% of accept policies have IPS — large portion of traffic flows uninspected.
+  🟠 [HIGH] Coverage: only 0% of accept policies have SSL inspection — large portion of traffic flows uninspected.
+  🟠 [HIGH] Coverage: only 0% of accept policies have Antivirus — large portion of traffic flows uninspected.
+
+────────────────────────────────────────────────────────────────────────────────
+  SHADOWED POLICY DETECTION
+────────────────────────────────────────────────────────────────────────────────
+
+  A policy is shadowed when an earlier rule with broader match criteria
+  will always be evaluated first, making the later policy unreachable.
+
+  ✅ No shadowed policies detected.
+
+────────────────────────────────────────────────────────────────────────────────
+  DUPLICATE POLICY DETECTION
+────────────────────────────────────────────────────────────────────────────────
+
+  Duplicate policies share the same srcintf, dstintf, srcaddr,
+  dstaddr, service, and action. The second entry is redundant.
+
+  Found 1 duplicate policy pair(s):
+  🟠 [HIGH] Duplicate Policy: Policy #50 ('dup-of-20') is functionally identical to Policy #20 — same srcintf, dstintf, srcaddr, dstaddr, service, action. Remove the duplicate to avoid rule table confusion.
+
+────────────────────────────────────────────────────────────────────────────────
+  RECOMMENDATIONS
+────────────────────────────────────────────────────────────────────────────────
+
+  ▸ Remove duplicate policies:
+    Keep the first occurrence and delete the duplicate.
+    config firewall policy → delete <duplicate_policy_id>
+
+  ▸ Document 6 undocumented policies:
+    config firewall policy → edit <id> → set comments '<purpose>'

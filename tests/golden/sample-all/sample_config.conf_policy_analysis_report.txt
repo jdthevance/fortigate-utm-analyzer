@@ -1,0 +1,158 @@
+================================================================================
+=========================== FIREWALL POLICY ANALYSIS ===========================
+================================================================================
+
+  Config        : <TMP>/sample_config.conf
+  Generated     : <TIMESTAMP>
+  Hit counts    : not imported (unused-policy and traffic checks limited)
+  Findings      : CRITICAL 1  HIGH 5  MEDIUM 3  INFO 5
+
+  VDOM root: 3 policies (2 enabled)
+    firewall policy: 0 covers, 0 exact duplicates, 0 partial overlaps, 0 possible (FQDN/unknown objects), 0 pairs compared
+    Internet-facing: virtual-wan-link, wan1
+
+  How to read this report
+    Exact shadowing means a later rule can never be reached. Partial overlap
+    means only some of its traffic is decided by an earlier rule. Removal
+    advice is marked VALIDATED, UNVALIDATED or BLOCKED: only VALIDATED
+    advice is backed by hit counts and a dependency check. All CLI shown is
+    a review example; this tool never changes the firewall.
+
+--------------------------------------------------------------------------------
+  PERMISSIVE OBJECTS (2)
+--------------------------------------------------------------------------------
+
+  [INFO] Policy #2 ('Internet_to_DMZ') uses 'all' as destination [root / PERM-
+  ANY-DST]
+         Also scored by the legacy firewall policy audit (-f).
+         Action: Restrict the destination to the networks that need
+         this rule.
+
+  [INFO] Policy #1 ('LAN_to_Internet') uses 'all' as source [root / PERM-ANY-
+  SRC]
+         Also scored by the legacy firewall policy audit (-f).
+         Action: Restrict the source to the networks that need this
+         rule.
+
+--------------------------------------------------------------------------------
+  SERVICE EXPOSURE (2)
+--------------------------------------------------------------------------------
+
+  [HIGH] Policy #2 ('Internet_to_DMZ') allows all services from the internet
+  [root / SVC-ALL]
+         Every protocol and port is allowed from all to all.
+         Action: Replace ALL with the specific services the application
+         needs.
+
+  [MED]  Policy #1 ('LAN_to_Internet') allows all services from internal
+  networks [root / SVC-ALL]
+         Every protocol and port is allowed from all to all.
+         Action: Replace ALL with the specific services the application
+         needs.
+
+--------------------------------------------------------------------------------
+  INTERNET ACCESS (2)
+--------------------------------------------------------------------------------
+
+  [CRIT] Policy #2 ('Internet_to_DMZ') lets anyone on the internet reach any
+  address behind dmz on any service [root / INET-INBOUND-OPEN]
+         Inbound from wan1 with source 'any' and no VIP (port-forward)
+         in the destination.
+         Action: Publish only specific servers through VIPs, restrict
+         the source where possible, and remove broad inbound rules.
+
+  [HIGH] Unrestricted internet access: policy #1 ('LAN_to_Internet') lets any
+  source reach any internet host on any service [root / INET-OUTBOUND-OPEN]
+         Source: 4,294,967,296 addresses via port1. Not all of IPS,
+         antivirus and web filtering are applied, so malware downloads,
+         command-and-control and data exfiltration are unchecked.
+         Action: Allow web (HTTP/HTTPS) and DNS through inspected
+         rules, and allow other services only to the destinations that
+         need them.
+
+--------------------------------------------------------------------------------
+  UTM INSPECTION (2)
+--------------------------------------------------------------------------------
+
+  [HIGH] Policy #1 ('LAN_to_Internet') accepts traffic with no security
+  inspection [root / INSPECT-NONE]
+         port1 -> wan1 on ALL. Without utm-status enable, IPS,
+         antivirus and other profiles do not run.
+         Action: Enable UTM and apply at least an IPS sensor and
+         antivirus.
+
+  [HIGH] Policy #2 ('Internet_to_DMZ') accepts traffic with no security
+  inspection [root / INSPECT-NONE]
+         wan1 -> dmz on ALL. Without utm-status enable, IPS, antivirus
+         and other profiles do not run.
+         Action: Enable UTM and apply at least an IPS sensor and
+         antivirus.
+
+--------------------------------------------------------------------------------
+  LOGGING (3)
+--------------------------------------------------------------------------------
+
+  [HIGH] Policy #1 ('LAN_to_Internet') accepts traffic without logging it
+  [root / LOG-NONE]
+         logtraffic is disable: no record of who connected where, which
+         blocks incident investigation.
+         Action: Set logtraffic all (or at least utm).
+           config firewall policy
+               edit 1
+                   set logtraffic all
+               next
+           end
+
+  [MED]  Traffic dropped by the implicit deny rule is not logged [root / LOG-
+  IMPLICIT-DENY]
+         config log setting: fwpolicy-implicit-log is not enable.
+         Action: Enable it to see traffic no policy allows.
+           config log setting
+               set fwpolicy-implicit-log enable
+           end
+
+  [INFO] 1 accept policy logs only security events, not every session [root /
+  LOG-UTM-ONLY]
+         Policies: #2 ('Internet_to_DMZ'). Sessions with no security
+         event leave no log.
+         Action: Use logtraffic all on rules where you need full flow
+         records.
+
+--------------------------------------------------------------------------------
+  UNUSED POLICIES (2)
+--------------------------------------------------------------------------------
+
+  [INFO] Policy #3 ('Management_Access') is disabled [root / POL-DISABLED]
+         Removal: UNVALIDATED - do not remove on this evidence alone
+         Action: Removal candidate, after validation. Unvalidated: no
+         hit counts were imported, so actual traffic use is unknown.
+         Re-run with --hitcounts before removing anything.
+
+  [INFO] Unused-policy detection did not run: no hit counts imported [root /
+  USAGE-NEEDS-HITS]
+         The config shows what rules allow, not what traffic uses them.
+         Action: Export policy hit counts (FortiGate GUI, REST API
+         /api/v2/monitor/firewall/policy, or FortiManager) and re-run
+         with --hitcounts FILE --hit-window-days N.
+
+--------------------------------------------------------------------------------
+  EXPOSURE RISK (1)
+--------------------------------------------------------------------------------
+
+  [MED]  Policy #2 ('Internet_to_DMZ') has exposure score 70/100: internet
+  (4,294,967,296 addresses) to dmz (4,294,967,296 addresses) on all protocols
+  [root / EXPOSURE-SCORE]
+         Mitigation factor 1.0 (1.0 = no inspection). Activity: config
+         only (no hit counts).
+         Action: Reduce the source, destination or services, or add
+         inspection. Highest scores first.
+
+--------------------------------------------------------------------------------
+  EXPOSURE RANKING - VDOM root (top 15, score 0-100)
+--------------------------------------------------------------------------------
+  Score  Policy     From                   To                     Activity
+     70  #2         internet 4,294,967,296 dmz 4,294,967,296      config only (no hit counts)
+     12  #1         internal 4,294,967,296 internet 4,294,967,296 config only (no hit counts)
+
+================================================================================
+  Finished in <ELAPSED> s
