@@ -18,6 +18,19 @@
 
 ---
 
+## In progress: one package, typed findings, vendor-neutral model (step 1)
+
+The code is being reorganised into the `analyzer` package ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)). Existing commands are unchanged and their output is checked byte for byte against recorded runs.
+
+```bash
+python3 utm.py -c firewall.conf --all --findings-json    # + <file>_findings.json (typed findings)
+python3 -m analyzer fortigate -c firewall.conf --all     # same as utm.py
+python3 -m analyzer model firewall.conf                  # vendor-neutral model as JSON
+```
+
+- **One parser.** Every audit reads a single parse of the configuration (previously the text was scanned about 70 times per VDOM). 20,000 policies with `--all --html -pa`: 25.0 s → 21.2 s.
+- **Typed findings** (`--findings-json`): rule ID, severity, VDOM, object, evidence and a stable fingerprint for every finding, redacted unless `--no-redact`. This is the format the web app, run history and the Go port will use.
+
 ## What's new: multi-VDOM coverage, redacted reports, smaller HTML (Phase 0)
 
 ```bash
