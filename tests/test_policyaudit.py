@@ -46,7 +46,7 @@ class ParserTests(unittest.TestCase):
     def test_truncated_config_is_an_error(self):
         t = config.parse("config firewall policy\n edit 1\n  set action accept\n")
         self.assertFalse(t.complete)
-        self.assertIn("never closed", t.errors[0])
+        self.assertIn("unclosed", t.errors[0])
 
     def test_cli_prompt_is_only_a_warning(self):
         t = config.parse("FGT60F # show full-configuration\nconfig system global\nend")

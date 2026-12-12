@@ -1,0 +1,568 @@
+{
+  "summary": {
+    "counts": {
+      "CRITICAL": 1,
+      "HIGH": 38,
+      "MEDIUM": 48,
+      "INFO": 91
+    },
+    "total": 178,
+    "score": 341.5,
+    "risk": "CRITICAL",
+    "by_section": {
+      "Firewall Policies": {
+        "CRITICAL": 0,
+        "HIGH": 17,
+        "MEDIUM": 23,
+        "INFO": 61
+      },
+      "SSL Inspection": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 0
+      },
+      "Antivirus Profiles": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 0
+      },
+      "IPS Sensors": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 0
+      },
+      "Web Filter": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 0
+      },
+      "App Control": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 0
+      },
+      "DNS Filter": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 0
+      },
+      "WAF Profiles": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 0
+      },
+      "Email Filter": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 0
+      },
+      "Video Filter": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 0
+      },
+      "File Filter": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 0
+      },
+      "Virtual Patch": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 0
+      },
+      "LLM Profiles": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 0
+      },
+      "VPN Phase1": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 0
+      },
+      "VPN Phase2": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 0
+      },
+      "SSL-VPN": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 0
+      },
+      "SSL-VPN Portals": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 0
+      },
+      "HA Config": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 1
+      },
+      "Logging": {
+        "CRITICAL": 0,
+        "HIGH": 1,
+        "MEDIUM": 1,
+        "INFO": 1
+      },
+      "DoS Policies": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 1,
+        "INFO": 0
+      },
+      "Anti-DoS Policies": {
+        "CRITICAL": 1,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 0
+      },
+      "Anti-DoS IPS": {
+        "CRITICAL": 0,
+        "HIGH": 1,
+        "MEDIUM": 0,
+        "INFO": 0
+      },
+      "Anti-DoS Hardening": {
+        "CRITICAL": 0,
+        "HIGH": 1,
+        "MEDIUM": 2,
+        "INFO": 3
+      },
+      "Admin Accounts": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 0
+      },
+      "Interfaces": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 4
+      },
+      "Global Hardening": {
+        "CRITICAL": 0,
+        "HIGH": 1,
+        "MEDIUM": 6,
+        "INFO": 5
+      },
+      "Password Policy": {
+        "CRITICAL": 0,
+        "HIGH": 1,
+        "MEDIUM": 0,
+        "INFO": 0
+      },
+      "SSH Config": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 1
+      },
+      "NTP": {
+        "CRITICAL": 0,
+        "HIGH": 1,
+        "MEDIUM": 1,
+        "INFO": 1
+      },
+      "Local-in": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 0
+      },
+      "SNMP": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 0
+      },
+      "System DNS": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 2,
+        "INFO": 2
+      },
+      "IKE Global": {
+        "CRITICAL": 0,
+        "HIGH": 1,
+        "MEDIUM": 1,
+        "INFO": 0
+      },
+      "Security Fabric": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 1
+      },
+      "FIPS-CC": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 1
+      },
+      "FortiGuard": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 1,
+        "INFO": 0
+      },
+      "Policy Intelligence": {
+        "CRITICAL": 0,
+        "HIGH": 4,
+        "MEDIUM": 0,
+        "INFO": 0
+      },
+      "Unused Objects": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 0
+      },
+      "VIP Security": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 0
+      },
+      "SD-WAN": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 1
+      },
+      "Interface Exposure": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 0
+      },
+      "Certificates": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 0
+      },
+      "Fabric Connectors": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 3
+      },
+      "AI/LLM Security": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 3,
+        "INFO": 0
+      },
+      "Enhanced Local-in": {
+        "CRITICAL": 0,
+        "HIGH": 1,
+        "MEDIUM": 0,
+        "INFO": 0
+      },
+      "BGP Security": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 0
+      },
+      "RADIUS": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 0
+      },
+      "LDAP": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 0
+      },
+      "SAML": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "INFO": 0
+      },
+      "Policy Analysis": {
+        "CRITICAL": 0,
+        "HIGH": 9,
+        "MEDIUM": 7,
+        "INFO": 6
+      }
+    }
+  },
+  "findings": {
+    "Firewall Policies": [
+      "HIGH: UTM disabled on accept policy \u2014 all security profiles bypassed.",
+      "HIGH: No IPS sensor or virtual-patch profile \u2014 exploit traffic uninspected.",
+      "HIGH: No antivirus profile \u2014 malware passes through undetected.",
+      "HIGH: No SSL/SSH inspection profile \u2014 encrypted threats bypass all UTM.",
+      "MEDIUM: No web filter profile \u2014 malicious/uncategorized URLs allowed.",
+      "MEDIUM: No DNS filter \u2014 DNS-based C2, tunnelling, malware domains unblocked.",
+      "MEDIUM: No application control \u2014 risky/shadow-IT apps may run freely.",
+      "MEDIUM: No DLP profile \u2014 data exfiltration risk unaddressed.",
+      "INFO: No CASB profile \u2014 unsanctioned cloud service usage not monitored.",
+      "INFO: No WAF profile \u2014 web application layer attacks not inspected.",
+      "INFO: No email filter profile \u2014 if email flows through this policy, spam/phishing uninspected.",
+      "INFO: No file-filter profile \u2014 dangerous file types (executables, scripts) not blocked by policy.",
+      "INFO: No virtual-patch profile \u2014 newly disclosed CVEs not virtually patched.",
+      "INFO: No LLM profile (FortiOS 8.0) \u2014 AI/LLM traffic not inspected for data leakage.",
+      "MEDIUM: Service is ALL \u2014 restrict to required protocols only.",
+      "INFO: ZTNA not enabled on this policy \u2014 consider Zero Trust enforcement.",
+      "INFO: reputation-minimum not set \u2014 FortiGuard IP reputation not enforced.",
+      "INFO: logtraffic-start disabled \u2014 session start events not recorded.",
+      "INFO: log-http-transaction disabled \u2014 HTTP request details not captured.",
+      "INFO: No policy comment \u2014 undocumented rules are an audit and compliance risk.",
+      "INFO: NAT disabled \u2014 verify internal IPs are not exposed.",
+      "HIGH: No antivirus profile \u2014 malware passes through undetected.",
+      "HIGH: No SSL/SSH inspection profile \u2014 encrypted threats bypass all UTM.",
+      "MEDIUM: No web filter profile \u2014 malicious/uncategorized URLs allowed.",
+      "MEDIUM: No DNS filter \u2014 DNS-based C2, tunnelling, malware domains unblocked.",
+      "MEDIUM: No application control \u2014 risky/shadow-IT apps may run freely.",
+      "MEDIUM: No DLP profile \u2014 data exfiltration risk unaddressed.",
+      "INFO: No CASB profile \u2014 unsanctioned cloud service usage not monitored.",
+      "INFO: No WAF profile \u2014 web application layer attacks not inspected.",
+      "INFO: No email filter profile \u2014 if email flows through this policy, spam/phishing uninspected.",
+      "INFO: No file-filter profile \u2014 dangerous file types (executables, scripts) not blocked by policy.",
+      "INFO: No virtual-patch profile \u2014 newly disclosed CVEs not virtually patched.",
+      "INFO: No LLM profile (FortiOS 8.0) \u2014 AI/LLM traffic not inspected for data leakage.",
+      "INFO: ZTNA not enabled on this policy \u2014 consider Zero Trust enforcement.",
+      "INFO: reputation-minimum not set \u2014 FortiGuard IP reputation not enforced.",
+      "INFO: logtraffic-start disabled \u2014 session start events not recorded.",
+      "INFO: log-http-transaction disabled \u2014 HTTP request details not captured.",
+      "INFO: No policy comment \u2014 undocumented rules are an audit and compliance risk.",
+      "INFO: NAT disabled \u2014 verify internal IPs are not exposed.",
+      "HIGH: UTM disabled on accept policy \u2014 all security profiles bypassed.",
+      "HIGH: No IPS sensor or virtual-patch profile \u2014 exploit traffic uninspected.",
+      "HIGH: No antivirus profile \u2014 malware passes through undetected.",
+      "HIGH: No SSL/SSH inspection profile \u2014 encrypted threats bypass all UTM.",
+      "MEDIUM: No web filter profile \u2014 malicious/uncategorized URLs allowed.",
+      "MEDIUM: No DNS filter \u2014 DNS-based C2, tunnelling, malware domains unblocked.",
+      "MEDIUM: No application control \u2014 risky/shadow-IT apps may run freely.",
+      "MEDIUM: No DLP profile \u2014 data exfiltration risk unaddressed.",
+      "INFO: No CASB profile \u2014 unsanctioned cloud service usage not monitored.",
+      "INFO: No WAF profile \u2014 web application layer attacks not inspected.",
+      "INFO: No email filter profile \u2014 if email flows through this policy, spam/phishing uninspected.",
+      "INFO: No file-filter profile \u2014 dangerous file types (executables, scripts) not blocked by policy.",
+      "INFO: No virtual-patch profile \u2014 newly disclosed CVEs not virtually patched.",
+      "INFO: No LLM profile (FortiOS 8.0) \u2014 AI/LLM traffic not inspected for data leakage.",
+      "MEDIUM: Service is ALL \u2014 restrict to required protocols only.",
+      "INFO: ZTNA not enabled on this policy \u2014 consider Zero Trust enforcement.",
+      "INFO: reputation-minimum not set \u2014 FortiGuard IP reputation not enforced.",
+      "INFO: logtraffic-start disabled \u2014 session start events not recorded.",
+      "INFO: log-http-transaction disabled \u2014 HTTP request details not captured.",
+      "INFO: No policy comment \u2014 undocumented rules are an audit and compliance risk.",
+      "INFO: NAT disabled \u2014 verify internal IPs are not exposed.",
+      "INFO: logtraffic-start disabled \u2014 session start events not recorded.",
+      "INFO: No policy comment \u2014 undocumented rules are an audit and compliance risk.",
+      "HIGH: No antivirus profile \u2014 malware passes through undetected.",
+      "HIGH: No SSL/SSH inspection profile \u2014 encrypted threats bypass all UTM.",
+      "MEDIUM: No web filter profile \u2014 malicious/uncategorized URLs allowed.",
+      "MEDIUM: No DNS filter \u2014 DNS-based C2, tunnelling, malware domains unblocked.",
+      "MEDIUM: No application control \u2014 risky/shadow-IT apps may run freely.",
+      "MEDIUM: No DLP profile \u2014 data exfiltration risk unaddressed.",
+      "INFO: No CASB profile \u2014 unsanctioned cloud service usage not monitored.",
+      "INFO: No WAF profile \u2014 web application layer attacks not inspected.",
+      "INFO: No email filter profile \u2014 if email flows through this policy, spam/phishing uninspected.",
+      "INFO: No file-filter profile \u2014 dangerous file types (executables, scripts) not blocked by policy.",
+      "INFO: No virtual-patch profile \u2014 newly disclosed CVEs not virtually patched.",
+      "INFO: No LLM profile (FortiOS 8.0) \u2014 AI/LLM traffic not inspected for data leakage.",
+      "INFO: ZTNA not enabled on this policy \u2014 consider Zero Trust enforcement.",
+      "INFO: reputation-minimum not set \u2014 FortiGuard IP reputation not enforced.",
+      "INFO: logtraffic-start disabled \u2014 session start events not recorded.",
+      "INFO: log-http-transaction disabled \u2014 HTTP request details not captured.",
+      "INFO: No policy comment \u2014 undocumented rules are an audit and compliance risk.",
+      "INFO: NAT disabled \u2014 verify internal IPs are not exposed.",
+      "HIGH: UTM disabled on accept policy \u2014 all security profiles bypassed.",
+      "HIGH: No IPS sensor or virtual-patch profile \u2014 exploit traffic uninspected.",
+      "HIGH: No antivirus profile \u2014 malware passes through undetected.",
+      "HIGH: No SSL/SSH inspection profile \u2014 encrypted threats bypass all UTM.",
+      "MEDIUM: No web filter profile \u2014 malicious/uncategorized URLs allowed.",
+      "MEDIUM: No DNS filter \u2014 DNS-based C2, tunnelling, malware domains unblocked.",
+      "MEDIUM: No application control \u2014 risky/shadow-IT apps may run freely.",
+      "MEDIUM: No DLP profile \u2014 data exfiltration risk unaddressed.",
+      "INFO: No CASB profile \u2014 unsanctioned cloud service usage not monitored.",
+      "INFO: No WAF profile \u2014 web application layer attacks not inspected.",
+      "INFO: No email filter profile \u2014 if email flows through this policy, spam/phishing uninspected.",
+      "INFO: No file-filter profile \u2014 dangerous file types (executables, scripts) not blocked by policy.",
+      "INFO: No virtual-patch profile \u2014 newly disclosed CVEs not virtually patched.",
+      "INFO: No LLM profile (FortiOS 8.0) \u2014 AI/LLM traffic not inspected for data leakage.",
+      "MEDIUM: Service is ALL \u2014 restrict to required protocols only.",
+      "INFO: ZTNA not enabled on this policy \u2014 consider Zero Trust enforcement.",
+      "INFO: reputation-minimum not set \u2014 FortiGuard IP reputation not enforced.",
+      "HIGH: Traffic logging disabled \u2014 no visibility into flows matched by this policy.",
+      "INFO: logtraffic-start disabled \u2014 session start events not recorded.",
+      "INFO: log-http-transaction disabled \u2014 HTTP request details not captured.",
+      "INFO: No policy comment \u2014 undocumented rules are an audit and compliance risk."
+    ],
+    "SSL Inspection": [],
+    "Antivirus Profiles": [],
+    "IPS Sensors": [],
+    "Web Filter": [],
+    "App Control": [],
+    "DNS Filter": [],
+    "WAF Profiles": [],
+    "Email Filter": [],
+    "Video Filter": [],
+    "File Filter": [],
+    "Virtual Patch": [],
+    "LLM Profiles": [],
+    "VPN Phase1": [],
+    "VPN Phase2": [],
+    "SSL-VPN": [],
+    "SSL-VPN Portals": [],
+    "HA Config": [
+      "INFO: HA: HA mode not configured \u2014 standalone operation assumed."
+    ],
+    "Logging": [
+      "MEDIUM: Logging: FortiAnalyzer (FA1) not enabled \u2014 no centralized log management.",
+      "HIGH: Logging: no remote log destination (FortiAnalyzer or syslog) configured \u2014 logs local only.",
+      "INFO: Logging: log-invalid-packet not enabled \u2014 malformed/invalid packets not logged."
+    ],
+    "DoS Policies": [
+      "MEDIUM: No DoS policies configured \u2014 no flood/anomaly protection rules active."
+    ],
+    "Anti-DoS Policies": [
+      "CRITICAL: DoS Policies: NO DoS policies configured \u2014 FortiGate has zero flood/anomaly protection. Any flood attack hits the kernel directly. Configure 'config firewall DoS-policy' on all WAN interfaces immediately."
+    ],
+    "Anti-DoS IPS": [
+      "HIGH: IPS DoS: no IPS sensors configured \u2014 no signature-based DoS/anomaly protection."
+    ],
+    "Anti-DoS Hardening": [
+      "INFO: TCP Hardening: tcp-halfopen-timer not explicitly set \u2014 default may be too permissive.",
+      "MEDIUM: TCP Hardening: anti-replay is not set to 'strict' \u2014 packet replay attacks possible at the global level. CLI: config system global \u2192 set anti-replay strict",
+      "INFO: TCP Hardening: ip-src-check-on-tx not enabled \u2014 spoofed source IP packets may not be dropped on transmit. CLI: config system global \u2192 set ip-src-check-on-tx enable",
+      "MEDIUM: Resource Limits: 'config system resource-limit' not configured \u2014 no per-user or global session count ceilings. Under a flood attack, the session table can be exhausted. CLI: config system resource-limit \u2192 set type ipsec \u2192 set max-user-limit 1000",
+      "INFO: NP Offload: no NP7/NP6 DoS offload config detected \u2014 either this platform has no NP ASIC or offload is unconfigured. On NP-capable hardware, DoS offload dramatically reduces CPU impact.",
+      "HIGH: Local-in: no local-in-policies configured on WAN interfaces \u2014 FortiGate control plane (management, VPN, BGP, etc.) has no explicit source restriction. An attacker can target these services directly. CLI: config firewall local-in-policy \u2192 edit 1 \u2192 set intf wan1 \u2192 set srcaddr <admin-ip-range> \u2192 set action accept"
+    ],
+    "Admin Accounts": [],
+    "Interfaces": [
+      "INFO: Interface 'wan1': no description \u2014 undocumented interfaces are an audit risk.",
+      "INFO: Interface 'internal': no description \u2014 undocumented interfaces are an audit risk.",
+      "INFO: Interface 'servers': no description \u2014 undocumented interfaces are an audit risk.",
+      "INFO: Interface 'Guest-WiFi': no description \u2014 undocumented interfaces are an audit risk."
+    ],
+    "Global Hardening": [
+      "HIGH: Global: strong-crypto disabled \u2014 weak ciphers (RC4/DES/MD5) may be negotiated for management TLS.",
+      "MEDIUM: Global: ssl-static-key-ciphers not disabled \u2014 forward secrecy not enforced.",
+      "MEDIUM: Global: DH params not configured \u2014 system default DH group in use.",
+      "MEDIUM: Global: admin lockout threshold not configured.",
+      "MEDIUM: Global: admin lockout duration not configured.",
+      "INFO: Global: pre-login-banner disabled \u2014 no legal warning before authentication.",
+      "INFO: Global: post-login-banner disabled \u2014 no acceptable-use notice after login.",
+      "MEDIUM: Global: admin-https-redirect not enabled \u2014 HTTP management not auto-redirected to HTTPS.",
+      "INFO: Global: management GUI using self-signed certificate.",
+      "INFO: Global: default hostname '' \u2014 change to naming convention to reduce fingerprinting.",
+      "INFO: Global: revision-image-auto-backup disabled \u2014 config versioning not automated.",
+      "MEDIUM: Global: admin-password-policy not enabled \u2014 no complexity requirements enforced."
+    ],
+    "Password Policy": [
+      "HIGH: PasswordPolicy: password policy disabled \u2014 no enforced complexity requirements."
+    ],
+    "SSH Config": [
+      "INFO: SSH: cipher/MAC restrictions not configured \u2014 system defaults may include weak algorithms."
+    ],
+    "NTP": [
+      "HIGH: NTP: sync disabled \u2014 log timestamps unreliable, forensic correlation compromised.",
+      "MEDIUM: NTP: authentication disabled \u2014 NTP spoofing possible (RFC 8633 recommends auth).",
+      "INFO: NTP: source-ip not configured \u2014 NTP sourced from outgoing interface IP."
+    ],
+    "Local-in": [],
+    "SNMP": [],
+    "System DNS": [
+      "MEDIUM: SystemDNS: no primary DNS server configured.",
+      "INFO: SystemDNS: no secondary DNS server \u2014 single point of failure for DNS resolution.",
+      "MEDIUM: SystemDNS: DNSSEC validation disabled \u2014 DNS response spoofing/poisoning possible.",
+      "INFO: SystemDNS: DNS-over-TLS not configured for system DNS \u2014 FortiGate's own DNS queries unencrypted."
+    ],
+    "IKE Global": [
+      "MEDIUM: IKE Global: IKEv1 not globally disabled \u2014 consider disabling if all peers support IKEv2.",
+      "HIGH: IKE Global: IKEv1 aggressive mode not globally disabled \u2014 PSK hash exposure risk."
+    ],
+    "Security Fabric": [
+      "INFO: CSF: Security Fabric disabled \u2014 centralized policy management and visibility unavailable."
+    ],
+    "FIPS-CC": [
+      "INFO: FIPS-CC: FIPS 140-2 / Common Criteria mode not enabled \u2014 relevant for regulated environments."
+    ],
+    "FortiGuard": [
+      "MEDIUM: FortiGuard: scheduled signature updates not enabled \u2014 signatures may fall behind."
+    ],
+    "Policy Intelligence": [
+      "HIGH: Coverage: only 40% of accept policies have IPS \u2014 large portion of traffic flows uninspected.",
+      "HIGH: Coverage: only 0% of accept policies have SSL inspection \u2014 large portion of traffic flows uninspected.",
+      "HIGH: Coverage: only 0% of accept policies have Antivirus \u2014 large portion of traffic flows uninspected.",
+      "HIGH: Duplicate Policy: Policy #50 ('dup-of-20') is functionally identical to Policy #20 \u2014 same srcintf, dstintf, srcaddr, dstaddr, service, action. Remove the duplicate to avoid rule table confusion."
+    ],
+    "Unused Objects": [],
+    "VIP Security": [],
+    "SD-WAN": [
+      "INFO: SD-WAN: SD-WAN is not enabled on this device."
+    ],
+    "Interface Exposure": [],
+    "Certificates": [],
+    "Fabric Connectors": [
+      "INFO: EMS: no EMS server configured \u2014 endpoint posture check and ZTNA tag-based policies require EMS integration.",
+      "INFO: ZTNA: no policies have ztna-status enabled \u2014 Zero Trust Network Access not enforced on any traffic flow. Consider enabling ZTNA on internet-facing access policies.",
+      "INFO: SASE: FortiSASE connector not configured \u2014 cloud-delivered security service not integrated."
+    ],
+    "AI/LLM Security": [
+      "MEDIUM: AI/LLM Audit: no LLM profiles configured (FortiOS 8.0 feature) \u2014 AI traffic through this FortiGate has no dedicated inspection. CLI: config llm profile \u2192 edit MyLLMProfile \u2192 set dlp-check enable \u2192 set pii-check enable \u2192 set prompt-injection-check enable",
+      "MEDIUM: AI/LLM Audit: only 0% of accept policies have DLP profiles \u2014 without DLP, users can freely paste source code, customer data, and internal documents into AI services like ChatGPT.",
+      "MEDIUM: AI/LLM Audit: NO AI governance controls detected \u2014 no LLM profiles, no app control entries for AI tools, no web filter rules for AI sites, no DLP coverage. Users can freely access and submit corporate data to any AI service. Recommended actions:\n  1. Create LLM profile: config llm profile\n  2. Block unapproved AI in web filter URL filter\n  3. Add DLP profiles to internet-bound policies\n  4. Use app control to detect/restrict AI API usage"
+    ],
+    "Enhanced Local-in": [
+      "HIGH: Local-in: NO local-in-policies configured anywhere \u2014 FortiGate management services (HTTPS, SSH, VPN, BGP, etc.) rely only on interface allowaccess for protection. No per-source-IP restrictions. Configure local-in-policies on all management-accessible interfaces."
+    ],
+    "BGP Security": [],
+    "RADIUS": [],
+    "LDAP": [],
+    "SAML": [],
+    "Policy Analysis": [
+      "HIGH: [root / INET-OUTBOUND-OPEN] Unrestricted internet access: policy #60 ('internet') lets any source reach any internet host on any service",
+      "HIGH: [root / LOG-NONE] Policy #60 ('internet') accepts traffic without logging it",
+      "HIGH: [root / PERM-BROAD-DST] Policy #30 ('Guest-to-internal') has a very broad destination: 16,777,216 IPv4 addresses (about a /8)",
+      "HIGH: [root / PERM-HIDDEN-ANY] Object 'Everything-Internal' looks specific but resolves to every IP address (same as 'all')",
+      "HIGH: [root / PERM-UNRESTRICTED] Policy #10 ('LAN-any') permits access to every destination on every service, beyond any single business requirement",
+      "HIGH: [root / REL-SHADOW] Exact shadowing: policy #40 ('block-rdp-to-apps') can never match because earlier policy #10 ('LAN-any') covers all of its traffic with a different action",
+      "HIGH: [root / TRUST-GUEST-TO-INTERNAL] Inappropriate trust relationship: policy #30 ('Guest-to-internal') lets Guest-WiFi (guest) reach LAN-Zone (internal) on all services",
+      "HIGH: [root / INSPECT-NONE] Policy #30 ('Guest-to-internal') accepts traffic with no security inspection",
+      "HIGH: [root / INSPECT-NONE] Policy #60 ('internet') accepts traffic with no security inspection",
+      "MEDIUM: [root / LOG-IMPLICIT-DENY] Traffic dropped by the implicit deny rule is not logged",
+      "MEDIUM: [root / DUP-EXACT] Duplicate policy: #50 ('dup-of-20') matches exactly the same traffic as earlier #20 ('LAN-critical-https') (same action)",
+      "MEDIUM: [root / REL-REDUNDANT] Policy #20 ('LAN-critical-https') is unreachable: earlier policy #10 ('LAN-any') already matches all of its traffic with the same action",
+      "MEDIUM: [root / SVC-ALL] Policy #10 ('LAN-any') allows all services from internal networks",
+      "MEDIUM: [root / SVC-ALL] Policy #30 ('Guest-to-internal') allows all services from guest networks",
+      "MEDIUM: [root / SVC-ALL] Policy #60 ('internet') allows all services from internal networks",
+      "MEDIUM: [root / INSPECT-NONE] Policy #10 ('LAN-any') accepts traffic with no security inspection",
+      "INFO: [root / PERM-ANY-DST] Policy #10 ('LAN-any') uses 'all' as destination",
+      "INFO: [root / INSPECT-MISSING] Policy #20 ('LAN-critical-https') is missing security profiles that fit its traffic: antivirus",
+      "INFO: [root / INSPECT-MISSING] Policy #50 ('dup-of-20') is missing security profiles that fit its traffic: antivirus",
+      "INFO: [root / INSPECT-TLS-SHALLOW] Policy #20 ('LAN-critical-https') carries encrypted traffic with no SSL/SSH inspection profile",
+      "INFO: [root / INSPECT-TLS-SHALLOW] Policy #50 ('dup-of-20') carries encrypted traffic with no SSL/SSH inspection profile",
+      "INFO: [root / USAGE-NEEDS-HITS] Unused-policy detection did not run: no hit counts imported"
+    ]
+  }
+}

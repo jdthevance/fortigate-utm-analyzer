@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from typing import Dict, List, Optional
 
-from policyaudit.config import Node
+from analyzer.vendors.fortigate.parser import Node
 from policyaudit.model import INFO, MEDIUM
 
 from ..catalog import CORE, DETECT_ONLY, OTHER_FEATURES, PROFILE_FEATURES, RECOMMENDED

@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import List, Tuple
 
 from . import netset as ns
-from .config import Scope
+from analyzer.vendors.fortigate.parser import Scope
 from .model import Policy
 from .netset import EMPTY, IntervalSet
 from .objects import Resolver

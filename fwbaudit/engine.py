@@ -9,7 +9,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
-from policyaudit import config as cfgmod
+from analyzer.vendors.fortigate import parser as cfgmod
 from policyaudit.model import SEVERITY_ORDER, Finding
 
 from .checks import DOMAINS

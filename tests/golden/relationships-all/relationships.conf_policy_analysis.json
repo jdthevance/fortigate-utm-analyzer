@@ -1,0 +1,621 @@
+{
+  "tool": "policyaudit",
+  "version": "1.0.0",
+  "generated": "<TIMESTAMP>",
+  "config": "<TMP>/relationships.conf",
+  "complete": true,
+  "parse_errors": [],
+  "parse_warnings": [],
+  "hit_counts": {
+    "source": null,
+    "window_days": null
+  },
+  "elapsed_seconds": <ELAPSED>,
+  "counts": {
+    "CRITICAL": 0,
+    "HIGH": 9,
+    "MEDIUM": 7,
+    "INFO": 6
+  },
+  "vdoms": [
+    {
+      "vdom": "root",
+      "policies": {
+        "firewall policy": 6
+      },
+      "enabled": 6,
+      "relations": {
+        "firewall policy": {
+          "covers": 3,
+          "equal": 1,
+          "pairs_compared": 4
+        }
+      },
+      "relationships": [
+        {
+          "earlier": "10",
+          "later": "20",
+          "relationship": "covers",
+          "earlier_action": "accept",
+          "later_action": "accept"
+        },
+        {
+          "earlier": "10",
+          "later": "40",
+          "relationship": "covers",
+          "earlier_action": "accept",
+          "later_action": "deny"
+        },
+        {
+          "earlier": "20",
+          "later": "50",
+          "relationship": "exact duplicate",
+          "earlier_action": "accept",
+          "later_action": "accept"
+        }
+      ],
+      "unresolved_names": [],
+      "internet_interfaces": [
+        "wan1"
+      ],
+      "internet_guessed_from_names": false,
+      "trust_levels": {
+        "Guest-WiFi": "guest",
+        "LAN-Zone": "internal",
+        "internal": "internal",
+        "servers": "internal",
+        "wan1": "internet"
+      },
+      "exposure_ranking": [
+        {
+          "policy": "30",
+          "name": "Guest-to-internal",
+          "score": 58.1,
+          "source": {
+            "trust": "guest",
+            "addresses": 256,
+            "factor": 0.697
+          },
+          "destination": {
+            "trust": "internal",
+            "addresses": 16777216,
+            "factor": 0.832,
+            "in_connected_subnets": 0
+          },
+          "service": {
+            "description": "all protocols",
+            "factor": 1.0
+          },
+          "mitigation": 1.0,
+          "activity": "config only (no hit counts)"
+        },
+        {
+          "policy": "10",
+          "name": "LAN-any",
+          "score": 30.6,
+          "source": {
+            "trust": "internal",
+            "addresses": 65536,
+            "factor": 0.34
+          },
+          "destination": {
+            "trust": "internal",
+            "addresses": 4294967296,
+            "factor": 0.9,
+            "in_connected_subnets": 256
+          },
+          "service": {
+            "description": "all protocols",
+            "factor": 1.0
+          },
+          "mitigation": 1.0,
+          "activity": "config only (no hit counts)"
+        },
+        {
+          "policy": "60",
+          "name": "internet",
+          "score": 12.0,
+          "source": {
+            "trust": "internal",
+            "addresses": 4294967296,
+            "factor": 0.4
+          },
+          "destination": {
+            "trust": "internet",
+            "addresses": 4294967296,
+            "factor": 0.3,
+            "in_connected_subnets": 256
+          },
+          "service": {
+            "description": "all protocols",
+            "factor": 1.0
+          },
+          "mitigation": 1.0,
+          "activity": "config only (no hit counts)"
+        },
+        {
+          "policy": "20",
+          "name": "LAN-critical-https",
+          "score": 6.1,
+          "source": {
+            "trust": "internal",
+            "addresses": 65536,
+            "factor": 0.34
+          },
+          "destination": {
+            "trust": "internal",
+            "addresses": 256,
+            "factor": 0.697,
+            "in_connected_subnets": 256
+          },
+          "service": {
+            "description": "tcp/443",
+            "factor": 0.344
+          },
+          "mitigation": 0.75,
+          "activity": "config only (no hit counts)"
+        },
+        {
+          "policy": "50",
+          "name": "dup-of-20",
+          "score": 6.1,
+          "source": {
+            "trust": "internal",
+            "addresses": 65536,
+            "factor": 0.34
+          },
+          "destination": {
+            "trust": "internal",
+            "addresses": 256,
+            "factor": 0.697,
+            "in_connected_subnets": 256
+          },
+          "service": {
+            "description": "tcp/443",
+            "factor": 0.344
+          },
+          "mitigation": 0.75,
+          "activity": "config only (no hit counts)"
+        }
+      ],
+      "ordering_suggestions": [
+        {
+          "type": "security",
+          "policy": "20",
+          "move_before": "10",
+          "reason": "Policy #20 ('LAN-critical-https') is unreachable: earlier policy #10 ('LAN-any') already matches all of its traffic with the same action"
+        },
+        {
+          "type": "security",
+          "policy": "40",
+          "move_before": "10",
+          "reason": "Exact shadowing: policy #40 ('block-rdp-to-apps') can never match because earlier policy #10 ('LAN-any') covers all of its traffic with a different action"
+        }
+      ],
+      "coverage": {
+        "accept": 5,
+        "utm_enabled": 2,
+        "with_ips": 2,
+        "with_av": 0,
+        "deep_ssl": 0
+      },
+      "hit_counts": {}
+    }
+  ],
+  "findings": [
+    {
+      "rule_id": "INET-OUTBOUND-OPEN",
+      "severity": "HIGH",
+      "title": "Unrestricted internet access: policy #60 ('internet') lets any source reach any internet host on any service",
+      "vdom": "root",
+      "category": "Internet access",
+      "policies": [
+        "60"
+      ],
+      "objects": [
+        "Everything-Internal"
+      ],
+      "detail": "Source: 4,294,967,296 addresses via internal. Not all of IPS, antivirus and web filtering are applied, so malware downloads, command-and-control and data exfiltration are unchecked.",
+      "recommendation": "Allow web (HTTP/HTTPS) and DNS through inspected rules, and allow other services only to the destinations that need them.",
+      "evidence": {
+        "inspected": false
+      },
+      "validation": "",
+      "cli": ""
+    },
+    {
+      "rule_id": "LOG-NONE",
+      "severity": "HIGH",
+      "title": "Policy #60 ('internet') accepts traffic without logging it",
+      "vdom": "root",
+      "category": "Logging",
+      "policies": [
+        "60"
+      ],
+      "objects": [],
+      "detail": "logtraffic is disable: no record of who connected where, which blocks incident investigation.",
+      "recommendation": "Set logtraffic all (or at least utm).",
+      "evidence": {},
+      "validation": "",
+      "cli": "config firewall policy\n    edit 60\n        set logtraffic all\n    next\nend"
+    },
+    {
+      "rule_id": "PERM-BROAD-DST",
+      "severity": "HIGH",
+      "title": "Policy #30 ('Guest-to-internal') has a very broad destination: 16,777,216 IPv4 addresses (about a /8)",
+      "vdom": "root",
+      "category": "Permissive objects",
+      "policies": [
+        "30"
+      ],
+      "objects": [
+        "Internal-Network"
+      ],
+      "detail": "Destination objects Internal-Network resolve to 10.0.0.0/8.",
+      "recommendation": "Narrow the destination to the hosts or subnets that actually need this access.",
+      "evidence": {
+        "addresses": 16777216,
+        "prefix_equivalent": 8
+      },
+      "validation": "",
+      "cli": ""
+    },
+    {
+      "rule_id": "PERM-HIDDEN-ANY",
+      "severity": "HIGH",
+      "title": "Object 'Everything-Internal' looks specific but resolves to every IP address (same as 'all')",
+      "vdom": "root",
+      "category": "Permissive objects",
+      "policies": [
+        "60"
+      ],
+      "objects": [
+        "Everything-Internal"
+      ],
+      "detail": "Used by 1 accept policy: #60 ('internet'). Reviewers reading the rule see a named object and may not notice it allows everything.",
+      "recommendation": "Redefine 'Everything-Internal' to the subnets it is meant to represent, or rename it so the breadth is obvious.",
+      "evidence": {},
+      "validation": "",
+      "cli": ""
+    },
+    {
+      "rule_id": "PERM-UNRESTRICTED",
+      "severity": "HIGH",
+      "title": "Policy #10 ('LAN-any') permits access to every destination on every service, beyond any single business requirement",
+      "vdom": "root",
+      "category": "Permissive objects",
+      "policies": [
+        "10"
+      ],
+      "objects": [
+        "LAN"
+      ],
+      "detail": "From LAN (internal) to any address on servers with all protocols.",
+      "recommendation": "Use traffic logs (FortiAnalyzer or FortiView) to list the destinations and ports actually used, then replace this rule with specific ones. Keep it until replacements are in place.",
+      "evidence": {},
+      "validation": "",
+      "cli": ""
+    },
+    {
+      "rule_id": "REL-SHADOW",
+      "severity": "HIGH",
+      "title": "Exact shadowing: policy #40 ('block-rdp-to-apps') can never match because earlier policy #10 ('LAN-any') covers all of its traffic with a different action",
+      "vdom": "root",
+      "category": "Policy relationships",
+      "policies": [
+        "40",
+        "10"
+      ],
+      "objects": [],
+      "detail": "#10 ('LAN-any') [internal -> servers | LAN -> all | ALL | ACCEPT] is evaluated first and matches every session that #40 ('block-rdp-to-apps') [internal -> servers | LAN -> App-Servers | RDP | DENY] would match. Result: the block in #40 ('block-rdp-to-apps') never applies: that traffic is ACCEPTED by #10 ('LAN-any').",
+      "recommendation": "Decide which intent is correct. If #40 ('block-rdp-to-apps')'s deny is intended, move it above #10 ('LAN-any'). Do not delete either rule until the intent is confirmed.",
+      "evidence": {
+        "shadowed": "40",
+        "by": "10",
+        "relationship": "exact shadowing"
+      },
+      "validation": "",
+      "cli": "# Review example - check the effect before applying\nconfig firewall policy\n    move 40 before 10\nend"
+    },
+    {
+      "rule_id": "TRUST-GUEST-TO-INTERNAL",
+      "severity": "HIGH",
+      "title": "Inappropriate trust relationship: policy #30 ('Guest-to-internal') lets Guest-WiFi (guest) reach LAN-Zone (internal) on all services",
+      "vdom": "root",
+      "category": "Trust relationships",
+      "policies": [
+        "30"
+      ],
+      "objects": [
+        "Guest-WiFi",
+        "LAN-Zone"
+      ],
+      "detail": "Source network trust: guest (guest network (name or open SSID)). Destination trust: internal (all zone members are internal). Destination: Internal-Network (16,777,216 addresses). A guest network should not have this kind of access to an internal network.",
+      "recommendation": "Limit this policy to the specific servers and ports the business needs, or remove the access. If the zone guess is wrong, set the real trust level with --trust-map.",
+      "evidence": {
+        "source_trust": "guest",
+        "destination_trust": "internal",
+        "source_reason": "guest network (name or open SSID)",
+        "destination_reason": "all zone members are internal",
+        "broad": true
+      },
+      "validation": "",
+      "cli": ""
+    },
+    {
+      "rule_id": "INSPECT-NONE",
+      "severity": "HIGH",
+      "title": "Policy #30 ('Guest-to-internal') accepts traffic with no security inspection",
+      "vdom": "root",
+      "category": "UTM inspection",
+      "policies": [
+        "30"
+      ],
+      "objects": [],
+      "detail": "Guest-WiFi -> LAN-Zone on ALL. Without utm-status enable, IPS, antivirus and other profiles do not run.",
+      "recommendation": "Enable UTM and apply at least an IPS sensor and antivirus.",
+      "evidence": {
+        "profiles_set_but_ignored": []
+      },
+      "validation": "",
+      "cli": ""
+    },
+    {
+      "rule_id": "INSPECT-NONE",
+      "severity": "HIGH",
+      "title": "Policy #60 ('internet') accepts traffic with no security inspection",
+      "vdom": "root",
+      "category": "UTM inspection",
+      "policies": [
+        "60"
+      ],
+      "objects": [],
+      "detail": "internal -> wan1 on ALL. Without utm-status enable, IPS, antivirus and other profiles do not run.",
+      "recommendation": "Enable UTM and apply at least an IPS sensor and antivirus.",
+      "evidence": {
+        "profiles_set_but_ignored": []
+      },
+      "validation": "",
+      "cli": ""
+    },
+    {
+      "rule_id": "LOG-IMPLICIT-DENY",
+      "severity": "MEDIUM",
+      "title": "Traffic dropped by the implicit deny rule is not logged",
+      "vdom": "root",
+      "category": "Logging",
+      "policies": [],
+      "objects": [],
+      "detail": "config log setting: fwpolicy-implicit-log is not enable.",
+      "recommendation": "Enable it to see traffic no policy allows.",
+      "evidence": {},
+      "validation": "",
+      "cli": "config log setting\n    set fwpolicy-implicit-log enable\nend"
+    },
+    {
+      "rule_id": "DUP-EXACT",
+      "severity": "MEDIUM",
+      "title": "Duplicate policy: #50 ('dup-of-20') matches exactly the same traffic as earlier #20 ('LAN-critical-https') (same action)",
+      "vdom": "root",
+      "category": "Policy relationships",
+      "policies": [
+        "50",
+        "20"
+      ],
+      "objects": [],
+      "detail": "#20 ('LAN-critical-https') [internal -> servers | LAN -> Critical-Servers | HTTPS | ACCEPT] is evaluated first and matches every session that #50 ('dup-of-20') [internal -> servers | LAN -> Critical-Servers | HTTPS | ACCEPT] would match. Settings are the same.",
+      "recommendation": "Keep one. Unvalidated: no hit counts were imported, so actual traffic use is unknown. Re-run with --hitcounts before removing anything.",
+      "evidence": {
+        "duplicate_of": "20",
+        "settings_differ": []
+      },
+      "validation": "unvalidated",
+      "cli": ""
+    },
+    {
+      "rule_id": "REL-REDUNDANT",
+      "severity": "MEDIUM",
+      "title": "Policy #20 ('LAN-critical-https') is unreachable: earlier policy #10 ('LAN-any') already matches all of its traffic with the same action",
+      "vdom": "root",
+      "category": "Policy relationships",
+      "policies": [
+        "20",
+        "10"
+      ],
+      "objects": [],
+      "detail": "#10 ('LAN-any') [internal -> servers | LAN -> all | ALL | ACCEPT] is evaluated first and matches every session that #20 ('LAN-critical-https') [internal -> servers | LAN -> Critical-Servers | HTTPS | ACCEPT] would match. #20 ('LAN-critical-https')'s own settings never take effect (ips-sensor, utm-status), so its traffic gets #10 ('LAN-any')'s profiles and logging instead.",
+      "recommendation": "If #20 ('LAN-critical-https')'s stricter settings are intended, move it above #10 ('LAN-any'). Otherwise it is a removal candidate. Unvalidated: no hit counts were imported, so actual traffic use is unknown. Re-run with --hitcounts before removing anything.",
+      "evidence": {
+        "covered_by": "10",
+        "settings_differ": [
+          "ips-sensor",
+          "utm-status"
+        ]
+      },
+      "validation": "unvalidated",
+      "cli": "# Review example - check the effect before applying\nconfig firewall policy\n    move 20 before 10\nend"
+    },
+    {
+      "rule_id": "SVC-ALL",
+      "severity": "MEDIUM",
+      "title": "Policy #10 ('LAN-any') allows all services from internal networks",
+      "vdom": "root",
+      "category": "Service exposure",
+      "policies": [
+        "10"
+      ],
+      "objects": [
+        "ALL"
+      ],
+      "detail": "Every protocol and port is allowed from LAN to all.",
+      "recommendation": "Replace ALL with the specific services the application needs.",
+      "evidence": {},
+      "validation": "",
+      "cli": ""
+    },
+    {
+      "rule_id": "SVC-ALL",
+      "severity": "MEDIUM",
+      "title": "Policy #30 ('Guest-to-internal') allows all services from guest networks",
+      "vdom": "root",
+      "category": "Service exposure",
+      "policies": [
+        "30"
+      ],
+      "objects": [
+        "ALL"
+      ],
+      "detail": "Every protocol and port is allowed from Guest-Net to Internal-Network.",
+      "recommendation": "Replace ALL with the specific services the application needs.",
+      "evidence": {},
+      "validation": "",
+      "cli": ""
+    },
+    {
+      "rule_id": "SVC-ALL",
+      "severity": "MEDIUM",
+      "title": "Policy #60 ('internet') allows all services from internal networks",
+      "vdom": "root",
+      "category": "Service exposure",
+      "policies": [
+        "60"
+      ],
+      "objects": [
+        "ALL"
+      ],
+      "detail": "Every protocol and port is allowed from Everything-Internal to all.",
+      "recommendation": "Replace ALL with the specific services the application needs.",
+      "evidence": {},
+      "validation": "",
+      "cli": ""
+    },
+    {
+      "rule_id": "INSPECT-NONE",
+      "severity": "MEDIUM",
+      "title": "Policy #10 ('LAN-any') accepts traffic with no security inspection",
+      "vdom": "root",
+      "category": "UTM inspection",
+      "policies": [
+        "10"
+      ],
+      "objects": [],
+      "detail": "internal -> servers on ALL. Without utm-status enable, IPS, antivirus and other profiles do not run.",
+      "recommendation": "Enable UTM and apply at least an IPS sensor and antivirus.",
+      "evidence": {
+        "profiles_set_but_ignored": []
+      },
+      "validation": "",
+      "cli": ""
+    },
+    {
+      "rule_id": "PERM-ANY-DST",
+      "severity": "INFO",
+      "title": "Policy #10 ('LAN-any') uses 'all' as destination",
+      "vdom": "root",
+      "category": "Permissive objects",
+      "policies": [
+        "10"
+      ],
+      "objects": [
+        "all"
+      ],
+      "detail": "Also scored by the legacy firewall policy audit (-f).",
+      "recommendation": "Restrict the destination to the networks that need this rule.",
+      "evidence": {},
+      "validation": "",
+      "cli": ""
+    },
+    {
+      "rule_id": "INSPECT-MISSING",
+      "severity": "INFO",
+      "title": "Policy #20 ('LAN-critical-https') is missing security profiles that fit its traffic: antivirus",
+      "vdom": "root",
+      "category": "UTM inspection",
+      "policies": [
+        "20"
+      ],
+      "objects": [],
+      "detail": "Chosen from the services it allows (tcp/443). Not asked for, because they do not fit this traffic: email filter, web filter, WAF.",
+      "recommendation": "Add the missing profiles to the policy.",
+      "evidence": {
+        "missing": [
+          "antivirus"
+        ],
+        "present": [
+          "ips-sensor"
+        ]
+      },
+      "validation": "",
+      "cli": ""
+    },
+    {
+      "rule_id": "INSPECT-MISSING",
+      "severity": "INFO",
+      "title": "Policy #50 ('dup-of-20') is missing security profiles that fit its traffic: antivirus",
+      "vdom": "root",
+      "category": "UTM inspection",
+      "policies": [
+        "50"
+      ],
+      "objects": [],
+      "detail": "Chosen from the services it allows (tcp/443). Not asked for, because they do not fit this traffic: email filter, web filter, WAF.",
+      "recommendation": "Add the missing profiles to the policy.",
+      "evidence": {
+        "missing": [
+          "antivirus"
+        ],
+        "present": [
+          "ips-sensor"
+        ]
+      },
+      "validation": "",
+      "cli": ""
+    },
+    {
+      "rule_id": "INSPECT-TLS-SHALLOW",
+      "severity": "INFO",
+      "title": "Policy #20 ('LAN-critical-https') carries encrypted traffic with no SSL/SSH inspection profile",
+      "vdom": "root",
+      "category": "UTM inspection",
+      "policies": [
+        "20"
+      ],
+      "objects": [],
+      "detail": "IPS and antivirus cannot see inside TLS without deep inspection.",
+      "recommendation": "Use a deep-inspection profile where policy and privacy rules allow.",
+      "evidence": {},
+      "validation": "",
+      "cli": ""
+    },
+    {
+      "rule_id": "INSPECT-TLS-SHALLOW",
+      "severity": "INFO",
+      "title": "Policy #50 ('dup-of-20') carries encrypted traffic with no SSL/SSH inspection profile",
+      "vdom": "root",
+      "category": "UTM inspection",
+      "policies": [
+        "50"
+      ],
+      "objects": [],
+      "detail": "IPS and antivirus cannot see inside TLS without deep inspection.",
+      "recommendation": "Use a deep-inspection profile where policy and privacy rules allow.",
+      "evidence": {},
+      "validation": "",
+      "cli": ""
+    },
+    {
+      "rule_id": "USAGE-NEEDS-HITS",
+      "severity": "INFO",
+      "title": "Unused-policy detection did not run: no hit counts imported",
+      "vdom": "root",
+      "category": "Unused policies",
+      "policies": [],
+      "objects": [],
+      "detail": "The config shows what rules allow, not what traffic uses them.",
+      "recommendation": "Export policy hit counts (FortiGate GUI, REST API /api/v2/monitor/firewall/policy, or FortiManager) and re-run with --hitcounts FILE --hit-window-days N.",
+      "evidence": {},
+      "validation": "",
+      "cli": ""
+    }
+  ]
+}

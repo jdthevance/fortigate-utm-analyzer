@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from . import __version__, hits as hitmod, report, trust
-from .config import read_text
+from analyzer.vendors.fortigate.parser import read_text
 from .engine import Options, run
 from .model import SEVERITY_ORDER
 

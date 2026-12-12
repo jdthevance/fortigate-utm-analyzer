@@ -21,7 +21,7 @@ import ipaddress
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Set, Tuple
 
-from policyaudit.config import Node, Scope
+from analyzer.vendors.fortigate.parser import Node, Scope
 
 # Predefined FortiWeb services, used when the backup does not list them.
 BUILTIN_SERVICES = {"HTTP": 80, "HTTPS": 443, "FTP": 21, "FTPS": 990}

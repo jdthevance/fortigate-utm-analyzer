@@ -1,0 +1,86 @@
+================================================================================
+================= FORTIGATE SECURITY AUDIT — EXECUTIVE SUMMARY =================
+================================================================================
+  Config file  : <TMP>/relationships.conf
+  Risk Rating  : CRITICAL
+  Risk Score   : 341.5  (CRITICAL×10 + HIGH×5 + MEDIUM×2 + INFO×0.5)
+  Total Findings: 178
+
+  CRITICAL        1
+  HIGH           38
+  MEDIUM         48
+  INFO           91
+================================================================================
+
+  FINDINGS BY SECTION:
+  ------------------------------------------------------------------------------
+  Section                              CRIT  HIGH   MED  INFO    TOT
+  ------------------------------------------------------------------------------
+  AI/LLM Security                         0     0     3     0      3
+  Anti-DoS Hardening                      0     1     2     3      6
+  Anti-DoS IPS                            0     1     0     0      1
+  Anti-DoS Policies                       1     0     0     0      1
+  DoS Policies                            0     0     1     0      1
+  Enhanced Local-in                       0     1     0     0      1
+  FIPS-CC                                 0     0     0     1      1
+  Fabric Connectors                       0     0     0     3      3
+  Firewall Policies                       0    17    23    61    101
+  FortiGuard                              0     0     1     0      1
+  Global Hardening                        0     1     6     5     12
+  HA Config                               0     0     0     1      1
+  IKE Global                              0     1     1     0      2
+  Interfaces                              0     0     0     4      4
+  Logging                                 0     1     1     1      3
+  NTP                                     0     1     1     1      3
+  Password Policy                         0     1     0     0      1
+  Policy Analysis                         0     9     7     6     22
+  Policy Intelligence                     0     4     0     0      4
+  SD-WAN                                  0     0     0     1      1
+  SSH Config                              0     0     0     1      1
+  Security Fabric                         0     0     0     1      1
+  System DNS                              0     0     2     2      4
+  ------------------------------------------------------------------------------
+
+  CRITICAL & HIGH FINDINGS:
+  ------------------------------------------------------------------------------
+  [Anti-DoS Hardening            ]  HIGH: Local-in: no local-in-policies configured on WAN interfaces — FortiGate control plane (management, VPN, BGP, etc.) has no explicit source restriction. An attacker can target these services directly. CLI: config firewall local-in-policy → edit 1 → set intf wan1 → set srcaddr <admin-ip-range> → set action accept
+  [Anti-DoS IPS                  ]  HIGH: IPS DoS: no IPS sensors configured — no signature-based DoS/anomaly protection.
+  [Anti-DoS Policies             ]  CRITICAL: DoS Policies: NO DoS policies configured — FortiGate has zero flood/anomaly protection. Any flood attack hits the kernel directly. Configure 'config firewall DoS-policy' on all WAN interfaces immediately.
+  [Enhanced Local-in             ]  HIGH: Local-in: NO local-in-policies configured anywhere — FortiGate management services (HTTPS, SSH, VPN, BGP, etc.) rely only on interface allowaccess for protection. No per-source-IP restrictions. Configure local-in-policies on all management-accessible interfaces.
+  [Firewall Policies             ]  HIGH: UTM disabled on accept policy — all security profiles bypassed.
+  [Firewall Policies             ]  HIGH: No IPS sensor or virtual-patch profile — exploit traffic uninspected.
+  [Firewall Policies             ]  HIGH: No antivirus profile — malware passes through undetected.
+  [Firewall Policies             ]  HIGH: No SSL/SSH inspection profile — encrypted threats bypass all UTM.
+  [Firewall Policies             ]  HIGH: No antivirus profile — malware passes through undetected.
+  [Firewall Policies             ]  HIGH: No SSL/SSH inspection profile — encrypted threats bypass all UTM.
+  [Firewall Policies             ]  HIGH: UTM disabled on accept policy — all security profiles bypassed.
+  [Firewall Policies             ]  HIGH: No IPS sensor or virtual-patch profile — exploit traffic uninspected.
+  [Firewall Policies             ]  HIGH: No antivirus profile — malware passes through undetected.
+  [Firewall Policies             ]  HIGH: No SSL/SSH inspection profile — encrypted threats bypass all UTM.
+  [Firewall Policies             ]  HIGH: No antivirus profile — malware passes through undetected.
+  [Firewall Policies             ]  HIGH: No SSL/SSH inspection profile — encrypted threats bypass all UTM.
+  [Firewall Policies             ]  HIGH: UTM disabled on accept policy — all security profiles bypassed.
+  [Firewall Policies             ]  HIGH: No IPS sensor or virtual-patch profile — exploit traffic uninspected.
+  [Firewall Policies             ]  HIGH: No antivirus profile — malware passes through undetected.
+  [Firewall Policies             ]  HIGH: No SSL/SSH inspection profile — encrypted threats bypass all UTM.
+  [Firewall Policies             ]  HIGH: Traffic logging disabled — no visibility into flows matched by this policy.
+  [Global Hardening              ]  HIGH: Global: strong-crypto disabled — weak ciphers (RC4/DES/MD5) may be negotiated for management TLS.
+  [IKE Global                    ]  HIGH: IKE Global: IKEv1 aggressive mode not globally disabled — PSK hash exposure risk.
+  [Logging                       ]  HIGH: Logging: no remote log destination (FortiAnalyzer or syslog) configured — logs local only.
+  [NTP                           ]  HIGH: NTP: sync disabled — log timestamps unreliable, forensic correlation compromised.
+  [Password Policy               ]  HIGH: PasswordPolicy: password policy disabled — no enforced complexity requirements.
+  [Policy Analysis               ]  HIGH: [root / INET-OUTBOUND-OPEN] Unrestricted internet access: policy #60 ('internet') lets any source reach any internet host on any service
+  [Policy Analysis               ]  HIGH: [root / LOG-NONE] Policy #60 ('internet') accepts traffic without logging it
+  [Policy Analysis               ]  HIGH: [root / PERM-BROAD-DST] Policy #30 ('Guest-to-internal') has a very broad destination: 16,777,216 IPv4 addresses (about a /8)
+  [Policy Analysis               ]  HIGH: [root / PERM-HIDDEN-ANY] Object 'Everything-Internal' looks specific but resolves to every IP address (same as 'all')
+  [Policy Analysis               ]  HIGH: [root / PERM-UNRESTRICTED] Policy #10 ('LAN-any') permits access to every destination on every service, beyond any single business requirement
+  [Policy Analysis               ]  HIGH: [root / REL-SHADOW] Exact shadowing: policy #40 ('block-rdp-to-apps') can never match because earlier policy #10 ('LAN-any') covers all of its traffic with a different action
+  [Policy Analysis               ]  HIGH: [root / TRUST-GUEST-TO-INTERNAL] Inappropriate trust relationship: policy #30 ('Guest-to-internal') lets Guest-WiFi (guest) reach LAN-Zone (internal) on all services
+  [Policy Analysis               ]  HIGH: [root / INSPECT-NONE] Policy #30 ('Guest-to-internal') accepts traffic with no security inspection
+  [Policy Analysis               ]  HIGH: [root / INSPECT-NONE] Policy #60 ('internet') accepts traffic with no security inspection
+  [Policy Intelligence           ]  HIGH: Coverage: only 40% of accept policies have IPS — large portion of traffic flows uninspected.
+  [Policy Intelligence           ]  HIGH: Coverage: only 0% of accept policies have SSL inspection — large portion of traffic flows uninspected.
+  [Policy Intelligence           ]  HIGH: Coverage: only 0% of accept policies have Antivirus — large portion of traffic flows uninspected.
+  [Policy Intelligence           ]  HIGH: Duplicate Policy: Policy #50 ('dup-of-20') is functionally identical to Policy #20 — same srcintf, dstintf, srcaddr, dstaddr, service, action. Remove the duplicate to avoid rule table confusion.
+
+================================================================================
