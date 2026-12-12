@@ -17,7 +17,7 @@ from typing import Dict, List, Optional, Tuple
 
 from policyaudit import netset as ns
 from policyaudit import policies as polmod
-from policyaudit.config import Node, Scope
+from analyzer.vendors.fortigate.parser import Node, Scope
 from policyaudit.model import Policy
 from policyaudit.netset import EMPTY, IntervalSet
 from policyaudit.objects import Resolver

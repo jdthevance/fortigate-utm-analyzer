@@ -9,7 +9,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
-from policyaudit.config import Node
+from analyzer.vendors.fortigate.parser import Node
 from policyaudit.model import Finding
 
 from ..inventory import Inventory

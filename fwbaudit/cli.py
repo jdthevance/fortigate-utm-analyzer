@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from policyaudit import trust
-from policyaudit.config import read_text
+from analyzer.vendors.fortigate.parser import read_text
 from policyaudit.model import SEVERITY_ORDER
 
 from . import __version__, crosscheck, engine, report

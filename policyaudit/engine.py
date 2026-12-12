@@ -9,7 +9,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
-from . import config as cfgmod
+from analyzer.vendors.fortigate import parser as cfgmod
 from . import policies as polmod
 from . import relations
 from .hits import HitData
