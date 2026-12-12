@@ -31,7 +31,7 @@ class HTMLTests(unittest.TestCase):
     def test_embedded_roundtrip(self):
         page,data=self.generate({'VPN':['HIGH: VPN issue','INFO: Detail']})
         embedded=re.search(r'<script id="report-data" type="application/json">(.*?)</script>',page,re.S).group(1)
-        self.assertEqual(json.loads(embedded),data)
+        self.assertEqual(utm.expand_html_data(json.loads(embedded)),data)
         self.assertEqual(data['summary']['score'],5.5)
         self.assertEqual(data['summary']['total'],2)
     def test_empty_not_a_pass(self):

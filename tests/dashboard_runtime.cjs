@@ -4,7 +4,17 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const page = fs.readFileSync(process.argv[2], 'utf8');
-const data = JSON.parse(page.match(/type="application\/json">([\s\S]*?)<\/script>/)[1]);
+const raw = JSON.parse(page.match(/type="application\/json">([\s\S]*?)<\/script>/)[1]);
+// Schema 2 stores findings as rows with a shared string table; rebuild objects
+// for the expectations below (the page program does the same on load).
+const data = raw.finding_fields ? {...raw, findings: raw.findings.map(r => {
+  const f = {}; const F = raw.finding_fields, I = new Set(raw.interned);
+  F.forEach((k, i) => { let v = r[i];
+    if (k === 'description' && v === null) v = r[F.indexOf('title')];
+    else if (I.has(k) && typeof v === 'number') v = raw.strings[v];
+    f[k] = v; });
+  if (r.length > F.length) Object.assign(f, r[F.length]);
+  return f; })} : raw;
 const script = page.match(/<script>([\s\S]*?)<\/script>/)[1];
 class Node {
   constructor(tag) {
@@ -59,7 +69,7 @@ for (const [,id] of page.matchAll(/\bid="([^"]+)"/g)) {
   const n = new Node('div'); n.id = id; body.append(n);
 }
 const $=id=>document.getElementById(id);
-$('report-data').textContent = JSON.stringify(data); $('sort').value='highest';
+$('report-data').textContent = JSON.stringify(raw); $('sort').value='highest';
 const events = {};
 const window = {
   addEventListener(type,fn){(events[type] ||= []).push(fn);},
