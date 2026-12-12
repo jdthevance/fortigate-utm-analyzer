@@ -13,7 +13,7 @@ Status as of 12 December 2026. Read this first when continuing the work on the L
 | 20,000 | 25.1 s | 0.94 GB | 54 MB |
 
 - Known limits after Phase 0:
-  - On multi-VDOM configs, domains that mix global and per-VDOM settings (logging, certificates, Fabric connectors, anti-DoS hardening) can repeat a global finding once per VDOM.
+  - ~~On multi-VDOM configs, domains that mix global and per-VDOM settings (logging, certificates, Fabric connectors, anti-DoS hardening) can repeat a global finding once per VDOM.~~ Fixed in step 1: device-wide findings are reported once, under global. Per-VDOM log overrides are not audited yet.
   - The 20,000-policy HTML is 54 MB against a 50 MB target.
 
 - **Step 1 (restructure) has started** on branch `step1-restructure`, stacked on `phase0-fixes`: the `analyzer` package with the single parser, typed findings, the vendor-neutral model and a golden-output harness. Progress checklist: `docs/ARCHITECTURE.md`.
