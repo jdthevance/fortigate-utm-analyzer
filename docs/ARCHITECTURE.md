@@ -13,11 +13,20 @@ analyzer/
   vendors/
     fortigate/
       parser.py            the one FortiOS config parser (VDOM scopes, strict mode, cache)
-      legacy.py            utm.py's block dictionaries, served from the parse tree
+      legacy.py            block dictionaries for the audits, served from the parse tree
       adapter.py           parse tree -> vendor-neutral model
+      core.py              shared helpers: values, block extraction, severities, findings
+      parsers.py           section readers (parse_firewall_policies, parse_ntp, ...)
+      audits/              one module per audit area: policies, profiles, system, vpn,
+                           logging, dos, sdwan, vip, certificates, fabric, ai, extended
+                           (BGP/authentication), policy_intelligence, unused_objects, ...
+      reports/             text.py (text reports, summary), html.py, redact.py
+      vdoms.py             global / per-VDOM split of a multi-VDOM config
+      app.py               the FortiGate audit command: options, per-VDOM runs, output
   cli.py, __main__.py      python3 -m analyzer {fortigate,policy,fortiweb,model}
-utm.py, fwb.py             compatibility entry points (same commands as before)
-policyaudit/, fwbaudit/    engines, moving into analyzer/ in later step-1 PRs
+utm.py                     wrapper: re-exports the names above and runs app.main()
+fwb.py                     FortiWeb entry point
+policyaudit/, fwbaudit/    engines, moving into analyzer/ next
 ```
 
 The core stays standard-library-only. Web, PDF and live collection will be
@@ -79,6 +88,9 @@ optional extras.
       of the audit domains into `analyzer/`)
 - [ ] Per-VDOM log overrides (`log fortianalyzer override-setting`, syslogd
       override) audited in their VDOM
-- [ ] Move utm.py's audit domains, policyaudit and fwbaudit into `analyzer/`;
-      utm.py, fwb.py and `python3 -m policyaudit` stay as thin wrappers
+- [x] Move utm.py's audit domains into `analyzer/vendors/fortigate/`; utm.py
+      is a wrapper (`scripts/verify_move.py` showed all 225 definitions
+      moved unchanged)
+- [ ] Move policyaudit and fwbaudit into `analyzer/`; `python3 -m policyaudit`,
+      `python3 -m fwbaudit` and fwb.py stay as thin wrappers
 - [ ] Policy analysis resolves from `analyzer.model` instead of its own objects
