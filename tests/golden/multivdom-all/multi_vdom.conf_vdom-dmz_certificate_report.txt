@@ -2,22 +2,12 @@
 ============================== CERTIFICATE AUDIT ===============================
 ================================================================================
 
-  Local certs: 1   CA certs: 0   Remote certs: 0
+  Local certs: 0   CA certs: 0   Remote certs: 0
 
 ────────────────────────────────────────────────────────────────────────────────
   LOCAL CERTIFICATES (used for VPN, GUI, etc.)
 ────────────────────────────────────────────────────────────────────────────────
-+-----------------------------------------------------------+
-| Name                   | gui-cert                         |
-| Source                 | factory                          |
-| Issuer                 | (unknown)                        |
-| Subject                | (unknown)                        |
-| Expires                | (unknown — check device)         |
-| Key Size               | (unknown)                        |
-+-----------------------------------------------------------+
-  🟡 [MEDIUM] Certificate 'gui-cert': self-signed — clients cannot properly validate this certificate without manually trusting the CA. Use a publicly trusted CA for external-facing services.
-  🔵 [INFO] Certificate 'gui-cert': key size not readable from config — verify manually with 'get vpn certificate local'.
-
+  (none configured)
 ────────────────────────────────────────────────────────────────────────────────
   CA CERTIFICATES (trusted CAs)
 ────────────────────────────────────────────────────────────────────────────────

@@ -1709,8 +1709,16 @@ def local_in_weaknesses(lip: Dict) -> List[str]:
 # ── Logging ───────────────────────────────────────────────────────────────────
 
 def logging_weaknesses(fa1, fa2, fa3, syslog1, syslog2, syslog3, syslog4,
-                       log_cfg, evtfilter, disk_cfg, disk_filter) -> List[str]:
+                       log_cfg, evtfilter, disk_cfg, disk_filter, part=None) -> List[str]:
+    """Logging checks.
+
+    part None: everything (single-VDOM config). On multi-VDOM configs,
+    "global" checks the device-wide destinations (FortiAnalyzer, syslog,
+    disk) and "vdom" the per-VDOM event and log settings.
+    """
     findings = []
+    if part == "vdom":
+        return findings + _logging_vdom_weaknesses(log_cfg, evtfilter)
 
     def check_fa(cfg, idx):
         status = nv(cfg.get("status", ""))
@@ -1750,6 +1758,14 @@ def logging_weaknesses(fa1, fa2, fa3, syslog1, syslog2, syslog3, syslog4,
     if not fa_active and not syslog_active:
         findings.append(f(H, "Logging: no remote log destination (FortiAnalyzer or syslog) configured — logs local only."))
 
+    if part is None:
+        findings.extend(_logging_vdom_weaknesses(log_cfg, evtfilter))
+    findings.extend(_logging_disk_weaknesses(disk_cfg))
+    return findings
+
+
+def _logging_vdom_weaknesses(log_cfg, evtfilter) -> List[str]:
+    findings = []
     ev_cfg_chng = nv(evtfilter.get("admin", ""))
     ev_system   = nv(evtfilter.get("system", ""))
     ev_vpn      = nv(evtfilter.get("vpn", ""))
@@ -1764,7 +1780,11 @@ def logging_weaknesses(fa1, fa2, fa3, syslog1, syslog2, syslog3, syslog4,
     log_invalid = nv(log_cfg.get("log-invalid-packet", ""))
     if log_invalid != "enable":
         findings.append(f(I, "Logging: log-invalid-packet not enabled — malformed/invalid packets not logged."))
+    return findings
 
+
+def _logging_disk_weaknesses(disk_cfg) -> List[str]:
+    findings = []
     disk_status = nv(disk_cfg.get("status", ""))
     disk_full   = nv(disk_cfg.get("diskfull", ""))
     disk_roll   = nv(disk_cfg.get("roll-day", ""))
@@ -2812,9 +2832,18 @@ def antidos_hardening_weaknesses(
     res_limit:  Dict,
     np_cfg:     Dict,
     policies:   List[Dict],
+    part=None,
 ) -> List[str]:
-    """Check related hardening: session limits, NP offload, TCP timers, mgmt plane."""
+    """Check related hardening: session limits, NP offload, TCP timers, mgmt plane.
+
+    part None: everything (single-VDOM config). On multi-VDOM configs,
+    "global" checks the device-wide settings (TCP timers, resource limits,
+    NP offload, management access on WAN interfaces) and "vdom" the
+    per-VDOM local-in and accept policies.
+    """
     findings = []
+    if part == "vdom":
+        return _antidos_vdom_weaknesses(local_in, local_in6, policies)
 
     # ── TCP Session / Timer Settings ──
     tcp_halfopen = nv(global_dos.get("tcp-halfopen-timer", ""))
@@ -2923,6 +2952,13 @@ def antidos_hardening_weaknesses(
                 findings.append(f(C, f"Mgmt Exposure: Telnet on WAN interface '{name}' — "
                                     "cleartext, remove immediately."))
 
+    if part is None:
+        findings.extend(_antidos_vdom_weaknesses(local_in, local_in6, policies))
+    return findings
+
+
+def _antidos_vdom_weaknesses(local_in, local_in6, policies) -> List[str]:
+    findings = []
     # ── Local-in Policies for Management Plane ──
     all_lip = local_in + local_in6
     has_wan_lip = False
@@ -4840,7 +4876,8 @@ def generate_fabric_connector_report(
     ztna_cfg:          Dict,
     sase_cfg:          Dict,
     policies:          List[Dict],
-    out_path:          Path
+    out_path:          Path,
+    part=None,
 ) -> List[str]:
     all_findings = []
     W = 80
@@ -4921,62 +4958,77 @@ def generate_fabric_connector_report(
             lines.append(f"  🔵 [INFO] {':'.join(fn.split(':')[1:]).strip()}")
         lines.append("")
 
-    # EMS
-    lines.append("─" * W)
-    lines.append("  EMS (ENDPOINT MANAGEMENT SERVER) INTEGRATION")
-    lines.append("─" * W)
-    w = ems_weaknesses(ems_cfg)
-    all_findings.extend(w)
-    if ems_cfg.get("server"):
-        rows = [
-            ("EMS Server",    nv(ems_cfg.get("server",""))),
-            ("Status",        nv(ems_cfg.get("status",""))),
-            ("Cert Verify",   nv(ems_cfg.get("https-connection-verify",""))),
-            ("Cert Fingerprint", nv(ems_cfg.get("certificate-fingerprint","")) or "(not set)"),
-            ("Pull Vuln",     nv(ems_cfg.get("pull-vulnerabilities",""))),
-            ("Pull AV Status",nv(ems_cfg.get("pull-av-status",""))),
-        ]
-        lines.append(ascii_table(rows))
-    for fn in w:
-        sev  = fn.split(":")[0]
-        body = ":".join(fn.split(":")[1:]).strip()
-        icon = {"CRITICAL":"🔴","HIGH":"🟠","MEDIUM":"🟡","INFO":"🔵"}.get(sev,"  ")
-        lines.append(f"  {icon} [{sev}] {body}")
-    if not w:
-        lines.append("  ✅ EMS configuration looks good." if ems_cfg.get("server") else "  EMS not configured.")
-    lines.append("")
+    if part != "vdom":
+        # EMS
+        lines.append("─" * W)
+        lines.append("  EMS (ENDPOINT MANAGEMENT SERVER) INTEGRATION")
+        lines.append("─" * W)
+        w = ems_weaknesses(ems_cfg)
+        all_findings.extend(w)
+        if ems_cfg.get("server"):
+            rows = [
+                ("EMS Server",    nv(ems_cfg.get("server",""))),
+                ("Status",        nv(ems_cfg.get("status",""))),
+                ("Cert Verify",   nv(ems_cfg.get("https-connection-verify",""))),
+                ("Cert Fingerprint", nv(ems_cfg.get("certificate-fingerprint","")) or "(not set)"),
+                ("Pull Vuln",     nv(ems_cfg.get("pull-vulnerabilities",""))),
+                ("Pull AV Status",nv(ems_cfg.get("pull-av-status",""))),
+            ]
+            lines.append(ascii_table(rows))
+        for fn in w:
+            sev  = fn.split(":")[0]
+            body = ":".join(fn.split(":")[1:]).strip()
+            icon = {"CRITICAL":"🔴","HIGH":"🟠","MEDIUM":"🟡","INFO":"🔵"}.get(sev,"  ")
+            lines.append(f"  {icon} [{sev}] {body}")
+        if not w:
+            lines.append("  ✅ EMS configuration looks good." if ems_cfg.get("server") else "  EMS not configured.")
+        lines.append("")
 
-    # ZTNA
-    lines.append("─" * W)
-    lines.append("  ZTNA (ZERO TRUST NETWORK ACCESS)")
-    lines.append("─" * W)
-    w = ztna_weaknesses(ztna_cfg, policies)
-    all_findings.extend(w)
-    ztna_pol_count = sum(1 for p in policies if nv(p.get("ztna-status","")) == "enable")
-    lines.append(f"  Policies with ZTNA enabled: {ztna_pol_count}")
-    for fn in w:
-        sev  = fn.split(":")[0]
-        body = ":".join(fn.split(":")[1:]).strip()
-        icon = {"CRITICAL":"🔴","HIGH":"🟠","MEDIUM":"🟡","INFO":"🔵"}.get(sev,"  ")
-        lines.append(f"  {icon} [{sev}] {body}")
-    if not w:
-        lines.append("  ✅ ZTNA configured and in use.")
-    lines.append("")
+    else:
+        lines.append("  EMS: device-wide setting, reported in the global report.")
+        lines.append("")
 
-    # SASE
-    lines.append("─" * W)
-    lines.append("  FORTISASE CONNECTOR")
-    lines.append("─" * W)
-    w = sase_weaknesses(sase_cfg)
-    all_findings.extend(w)
-    for fn in w:
-        sev  = fn.split(":")[0]
-        body = ":".join(fn.split(":")[1:]).strip()
-        icon = {"CRITICAL":"🔴","HIGH":"🟠","MEDIUM":"🟡","INFO":"🔵"}.get(sev,"  ")
-        lines.append(f"  {icon} [{sev}] {body}")
-    if not w:
-        lines.append("  ✅ FortiSASE configured." if sase_cfg.get("status") else "  FortiSASE not configured.")
-    lines.append("")
+    if part != "global":
+        # ZTNA
+        lines.append("─" * W)
+        lines.append("  ZTNA (ZERO TRUST NETWORK ACCESS)")
+        lines.append("─" * W)
+        w = ztna_weaknesses(ztna_cfg, policies)
+        all_findings.extend(w)
+        ztna_pol_count = sum(1 for p in policies if nv(p.get("ztna-status","")) == "enable")
+        lines.append(f"  Policies with ZTNA enabled: {ztna_pol_count}")
+        for fn in w:
+            sev  = fn.split(":")[0]
+            body = ":".join(fn.split(":")[1:]).strip()
+            icon = {"CRITICAL":"🔴","HIGH":"🟠","MEDIUM":"🟡","INFO":"🔵"}.get(sev,"  ")
+            lines.append(f"  {icon} [{sev}] {body}")
+        if not w:
+            lines.append("  ✅ ZTNA configured and in use.")
+        lines.append("")
+
+    else:
+        lines.append("  ZTNA: per-VDOM policies, reported in each VDOM report.")
+        lines.append("")
+
+    if part != "vdom":
+        # SASE
+        lines.append("─" * W)
+        lines.append("  FORTISASE CONNECTOR")
+        lines.append("─" * W)
+        w = sase_weaknesses(sase_cfg)
+        all_findings.extend(w)
+        for fn in w:
+            sev  = fn.split(":")[0]
+            body = ":".join(fn.split(":")[1:]).strip()
+            icon = {"CRITICAL":"🔴","HIGH":"🟠","MEDIUM":"🟡","INFO":"🔵"}.get(sev,"  ")
+            lines.append(f"  {icon} [{sev}] {body}")
+        if not w:
+            lines.append("  ✅ FortiSASE configured." if sase_cfg.get("status") else "  FortiSASE not configured.")
+        lines.append("")
+
+    else:
+        lines.append("  FortiSASE: device-wide setting, reported in the global report.")
+        lines.append("")
 
     out_path.write_text("\n".join(lines), encoding="utf-8")
     return all_findings
@@ -6694,7 +6746,8 @@ Examples:
     if vdom_split is not None:
         names = ", ".join(vdom_split[1])
         run_notes.append(f"Multi-VDOM config: legacy audit domains were run once for global settings "
-                         f"and separately for each VDOM ({names}). Findings are labelled with their VDOM.")
+                         f"and separately for each VDOM ({names}). Findings are labelled with their VDOM; "
+                         f"device-wide settings are reported once, under global.")
         print("NOTE: " + run_notes[-1], file=sys.stderr)
     else:
         legacy_vdom = vdom_coverage_note(cfg_text)
@@ -6728,13 +6781,21 @@ Examples:
 
     print(f"[*] Parsing config: {args.config}")
 
-    def run_legacy(cfg_text, out, scope=None, scope_label=""):
+    def run_legacy(cfg_text, out, scope=None, scope_label="", local_text=None):
         """Run the original (block-based) audit domains on one config text.
 
         scope None    : single-VDOM config, every domain (original behaviour).
         scope "global": global settings of a multi-VDOM config, run once.
-        scope "vdom"  : one VDOM's settings, with global settings prepended.
+        scope "vdom"  : one VDOM's settings, with global settings prepended
+                        (``local_text`` is the VDOM's own text).
+
+        Areas that mix device-wide and per-VDOM settings (logging, anti-DoS
+        hardening, certificates, Fabric connectors) report the device-wide
+        part once, in the global scope; certificates and connectors are
+        audited in the scope where the config defines them.
         """
+        part = scope  # None, "global" or "vdom"
+        own_text = local_text if scope == "vdom" and local_text is not None else cfg_text
         vd = scope in (None, "vdom")
         gl = scope in (None, "global")
         label = "" if scope is None else f" ({scope_label})"
@@ -6800,11 +6861,11 @@ Examples:
         schedules         = parse_schedules(cfg_text)
         schedules_ot      = parse_schedules_onetime(cfg_text)
         sdwan_cfg         = parse_sdwan(cfg_text)
-        local_certs       = parse_cert_local(cfg_text)
-        ca_certs          = parse_cert_ca(cfg_text)
-        remote_certs      = parse_cert_remote(cfg_text)
-        fabric_connectors = parse_fabric_connectors(cfg_text)
-        cloud_connectors  = parse_cloud_connectors(cfg_text)
+        local_certs       = parse_cert_local(own_text)
+        ca_certs          = parse_cert_ca(own_text)
+        remote_certs      = parse_cert_remote(own_text)
+        fabric_connectors = parse_fabric_connectors(own_text)
+        cloud_connectors  = parse_cloud_connectors(own_text)
         ems_cfg           = parse_ems_settings(cfg_text)
         ztna_cfg          = parse_ztna_settings(cfg_text)
         sase_cfg          = parse_sase_connector(cfg_text)
@@ -6896,7 +6957,11 @@ Examples:
             print(f"[+] Logging report             -> {p}")
             all_findings["Logging"] = on_settings(logging_weaknesses(
                 fa1, fa2, fa3, syslog1, syslog2, syslog3, syslog4,
-                log_cfg, evtfilter, disk_cfg, disk_filter), "log settings")
+                log_cfg, evtfilter, disk_cfg, disk_filter, part=part), "log settings")
+        elif args.log and scope == "global":
+            all_findings["Logging"] = on_settings(logging_weaknesses(
+                fa1, fa2, fa3, syslog1, syslog2, syslog3, syslog4,
+                log_cfg, evtfilter, disk_cfg, disk_filter, part=part), "log settings")
 
         if args.dos and vd:
             p = out("_dos_policy_report.txt")
@@ -6920,13 +6985,16 @@ Examples:
             ad_f2 = antidos_ips_weaknesses(ips_sensors, policies)
             ad_f3 = antidos_hardening_weaknesses(
                 interfaces, local_in, local_in6,
-                global_dos, res_limit, np_cfg, policies
+                global_dos, res_limit, np_cfg, policies, part=part
             )
             all_findings["Anti-DoS Policies"]   = ad_f1
             all_findings["Anti-DoS IPS"]        = ad_f2
             all_findings["Anti-DoS Hardening"]  = ad_f3
             assessment = antidos_score(ad_f1 + ad_f2 + ad_f3)
             print(f"    DoS Protection Score: {assessment['score']}/10 — {assessment['grade']}")
+        elif args.antidos and scope == "global":
+            all_findings["Anti-DoS Hardening"] = antidos_hardening_weaknesses(
+                interfaces, local_in, local_in6, global_dos, res_limit, np_cfg, policies, part=part)
 
         if args.s and gl:
             p = out("_system_report.txt")
@@ -6989,17 +7057,17 @@ Examples:
             print(f"[+] Interface exposure report  -> {p}")
             all_findings["Interface Exposure"] = iface_finds
 
-        if args.cert and vd:
+        if args.cert:
             p = out("_certificate_report.txt")
             cert_finds = generate_cert_report(local_certs, ca_certs, remote_certs, p)
             print(f"[+] Certificate audit report   -> {p}")
             all_findings["Certificates"] = cert_finds
 
-        if args.fabric and vd:
+        if args.fabric:
             p = out("_fabric_connector_report.txt")
             fabric_finds = generate_fabric_connector_report(
                 fabric_connectors, cloud_connectors, ems_cfg,
-                ztna_cfg, sase_cfg, policies, p
+                ztna_cfg, sase_cfg, policies, p, part=part
             )
             print(f"[+] Fabric connector report    -> {p}")
             all_findings["Fabric Connectors"] = fabric_finds
@@ -7033,7 +7101,8 @@ Examples:
             slug = re.sub(r'[^A-Za-z0-9._-]+', '_', name) or "vdom"
             # VDOM blocks first: legacy parsers read the first matching block, so a
             # VDOM's own settings win over a same-named global block.
-            merge(run_legacy(text + "\n" + global_text, scoped_out("_vdom-" + slug), "vdom", "VDOM " + name), name)
+            merge(run_legacy(text + "\n" + global_text, scoped_out("_vdom-" + slug), "vdom", "VDOM " + name,
+                             local_text=text), name)
 
     selected = []
     if args.bgp:

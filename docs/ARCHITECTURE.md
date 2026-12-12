@@ -71,8 +71,14 @@ optional extras.
       NTP servers, SD-WAN) read the parse tree; the text scanners remain only
       as the fallback for configs that do not parse cleanly. SD-WAN fixed
       (zones, SLA thresholds); unused IPS-anomaly stub removed.
-- [ ] Global-vs-VDOM split done on the tree instead of `split_vdoms()` text,
-      and global findings reported once (known limit after Phase 0)
+- [x] Device-wide findings reported once, under global (logging destinations,
+      anti-DoS hardening, EMS, SASE); certificates and connectors audited in
+      the scope that defines them. Per-VDOM TXT reports still show the
+      effective logging and anti-DoS settings, global ones included.
+- [ ] VDOM split on the tree instead of `split_vdoms()` text (with the move
+      of the audit domains into `analyzer/`)
+- [ ] Per-VDOM log overrides (`log fortianalyzer override-setting`, syslogd
+      override) audited in their VDOM
 - [ ] Move utm.py's audit domains, policyaudit and fwbaudit into `analyzer/`;
       utm.py, fwb.py and `python3 -m policyaudit` stay as thin wrappers
 - [ ] Policy analysis resolves from `analyzer.model` instead of its own objects

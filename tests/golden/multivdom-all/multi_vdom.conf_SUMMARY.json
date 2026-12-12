@@ -2,18 +2,30 @@
   "summary": {
     "counts": {
       "CRITICAL": 21,
-      "HIGH": 120,
-      "MEDIUM": 157,
-      "INFO": 179
+      "HIGH": 116,
+      "MEDIUM": 151,
+      "INFO": 172
     },
-    "total": 477,
-    "score": 1213.5,
+    "total": 460,
+    "score": 1178.0,
     "risk": "CRITICAL",
     "by_section": {
       "HA Config": {
         "CRITICAL": 0,
         "HIGH": 1,
         "MEDIUM": 3,
+        "INFO": 3
+      },
+      "Logging": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 2,
+        "INFO": 3
+      },
+      "Anti-DoS Hardening": {
+        "CRITICAL": 3,
+        "HIGH": 4,
+        "MEDIUM": 4,
         "INFO": 3
       },
       "Admin Accounts": {
@@ -99,6 +111,18 @@
         "HIGH": 4,
         "MEDIUM": 1,
         "INFO": 0
+      },
+      "Certificates": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 1,
+        "INFO": 1
+      },
+      "Fabric Connectors": {
+        "CRITICAL": 0,
+        "HIGH": 4,
+        "MEDIUM": 1,
+        "INFO": 4
       },
       "Firewall Policies": {
         "CRITICAL": 3,
@@ -202,12 +226,6 @@
         "MEDIUM": 1,
         "INFO": 3
       },
-      "Logging": {
-        "CRITICAL": 0,
-        "HIGH": 0,
-        "MEDIUM": 4,
-        "INFO": 4
-      },
       "DoS Policies": {
         "CRITICAL": 0,
         "HIGH": 0,
@@ -225,12 +243,6 @@
         "HIGH": 1,
         "MEDIUM": 3,
         "INFO": 0
-      },
-      "Anti-DoS Hardening": {
-        "CRITICAL": 3,
-        "HIGH": 4,
-        "MEDIUM": 6,
-        "INFO": 6
       },
       "Policy Intelligence": {
         "CRITICAL": 1,
@@ -255,18 +267,6 @@
         "HIGH": 1,
         "MEDIUM": 1,
         "INFO": 1
-      },
-      "Certificates": {
-        "CRITICAL": 0,
-        "HIGH": 0,
-        "MEDIUM": 2,
-        "INFO": 2
-      },
-      "Fabric Connectors": {
-        "CRITICAL": 0,
-        "HIGH": 8,
-        "MEDIUM": 2,
-        "INFO": 6
       },
       "AI/LLM Security": {
         "CRITICAL": 0,
@@ -312,7 +312,7 @@
       }
     },
     "coverage_notes": [
-      "Multi-VDOM config: legacy audit domains were run once for global settings and separately for each VDOM (root, dmz). Findings are labelled with their VDOM."
+      "Multi-VDOM config: legacy audit domains were run once for global settings and separately for each VDOM (root, dmz). Findings are labelled with their VDOM; device-wide settings are reported once, under global."
     ]
   },
   "findings": {
@@ -324,6 +324,29 @@
       "INFO: HA: config sync disabled \u2014 secondary may diverge from primary.",
       "INFO: HA: session pickup disabled \u2014 active sessions dropped on failover.",
       "INFO: HA: dedicated HA management interface not configured."
+    ],
+    "Logging": [
+      "MEDIUM: Logging: FortiAnalyzer (FA1) not enabled \u2014 no centralized log management.",
+      "MEDIUM: Logging: syslogd1 using UDP \u2014 logs may be lost under load; use TCP or TLS.",
+      "INFO: Logging: syslogd1 not using TLS \u2014 log data in cleartext.",
+      "INFO: [VDOM root] Logging: log-invalid-packet not enabled \u2014 malformed/invalid packets not logged.",
+      "INFO: [VDOM dmz] Logging: log-invalid-packet not enabled \u2014 malformed/invalid packets not logged."
+    ],
+    "Anti-DoS Hardening": [
+      "INFO: TCP Hardening: tcp-halfopen-timer not explicitly set \u2014 default may be too permissive.",
+      "MEDIUM: TCP Hardening: anti-replay is not set to 'strict' \u2014 packet replay attacks possible at the global level. CLI: config system global \u2192 set anti-replay strict",
+      "INFO: TCP Hardening: ip-src-check-on-tx not enabled \u2014 spoofed source IP packets may not be dropped on transmit. CLI: config system global \u2192 set ip-src-check-on-tx enable",
+      "MEDIUM: Resource Limits: 'config system resource-limit' not configured \u2014 no per-user or global session count ceilings. Under a flood attack, the session table can be exhausted. CLI: config system resource-limit \u2192 set type ipsec \u2192 set max-user-limit 1000",
+      "INFO: NP Offload: no NP7/NP6 DoS offload config detected \u2014 either this platform has no NP ASIC or offload is unconfigured. On NP-capable hardware, DoS offload dramatically reduces CPU impact.",
+      "HIGH: Mgmt Exposure: HTTPS management on WAN interface 'wan1' \u2014 management plane directly reachable from internet; restrict with local-in-policy or remove from allowaccess. CLI: config system interface \u2192 edit wan1 \u2192 set allowaccess (remove https)",
+      "HIGH: Mgmt Exposure: SSH on WAN interface 'wan1' \u2014 brute-force target; restrict via local-in-policy to admin IPs only.",
+      "CRITICAL: Mgmt Exposure: HTTP management on WAN interface 'wan1' \u2014 cleartext management on internet-facing interface is critical risk.",
+      "MEDIUM: Mgmt Exposure: ICMP/ping enabled on WAN interface 'wan1' \u2014 aids attacker reconnaissance and is an ICMP flood target. CLI: config system interface \u2192 edit wan1 \u2192 unset allowaccess ping",
+      "CRITICAL: Mgmt Exposure: SNMP on WAN interface 'wan1' \u2014 community string exposed to internet; immediate risk.",
+      "CRITICAL: Mgmt Exposure: Telnet on WAN interface 'wan1' \u2014 cleartext, remove immediately.",
+      "HIGH: [VDOM root] Local-in: no local-in-policies configured on WAN interfaces \u2014 FortiGate control plane (management, VPN, BGP, etc.) has no explicit source restriction. An attacker can target these services directly. CLI: config firewall local-in-policy \u2192 edit 1 \u2192 set intf wan1 \u2192 set srcaddr <admin-ip-range> \u2192 set action accept",
+      "MEDIUM: [VDOM root] Policy Exposure: 3 accept policy/policies with source 'all' and no IPS sensor \u2014 these policies have no rate-limiting layer; pair with a DoS policy on the same inbound interface.",
+      "HIGH: [VDOM dmz] Local-in: no local-in-policies configured on WAN interfaces \u2014 FortiGate control plane (management, VPN, BGP, etc.) has no explicit source restriction. An attacker can target these services directly. CLI: config firewall local-in-policy \u2192 edit 1 \u2192 set intf wan1 \u2192 set srcaddr <admin-ip-range> \u2192 set action accept"
     ],
     "Admin Accounts": [
       "HIGH: Admin 'admin': no trusted-host restrictions \u2014 login from any IP permitted.",
@@ -410,6 +433,21 @@
       "HIGH: Interface 'wan1' exposure score 7.0/10 (HIGH EXPOSURE) \u2014 significant management attack surface. Review and restrict.",
       "CRITICAL: Interface 'dmz' (dmz): Telnet enabled \u2014 cleartext management. Remove immediately. CLI: config system interface \u2192 edit dmz \u2192 set allowaccess (list without telnet)",
       "HIGH: Interface 'dmz' (dmz): HTTP enabled \u2014 cleartext management. Replace with HTTPS only."
+    ],
+    "Certificates": [
+      "MEDIUM: Certificate 'gui-cert': self-signed \u2014 clients cannot properly validate this certificate without manually trusting the CA. Use a publicly trusted CA for external-facing services.",
+      "INFO: Certificate 'gui-cert': key size not readable from config \u2014 verify manually with 'get vpn certificate local'."
+    ],
+    "Fabric Connectors": [
+      "HIGH: Connector 'AWS-Prod' (aws): verify-certificate disabled \u2014 connector will accept ANY TLS certificate from the cloud provider API. MITM possible if DNS is poisoned. CLI: set verify-certificate enable",
+      "HIGH: Connector 'AWS-Prod' (AWS): using static access-key/secret-key \u2014 long-lived credentials are high risk if config backup is exposed. Switch to IAM role with use-metadata-iam enable.",
+      "MEDIUM: Connector 'AWS-Prod' (aws): update-interval 7200s (120min) \u2014 stale dynamic address objects; consider \u2264 60s for cloud environments.",
+      "HIGH: Connector 'Azure-Corp' (azure): verify-certificate disabled \u2014 connector will accept ANY TLS certificate from the cloud provider API. MITM possible if DNS is poisoned. CLI: set verify-certificate enable",
+      "HIGH: Connector 'Azure-Corp' (Azure): client-secret stored in config \u2014 treat config backup as a secret. Prefer managed identity where possible.",
+      "INFO: EMS: no EMS server configured \u2014 [REDACTED]point posture check and ZTNA tag-based policies require EMS integration.",
+      "INFO: SASE: FortiSASE connector not configured \u2014 cloud-delivered security service not integrated.",
+      "INFO: [VDOM root] ZTNA: no policies have ztna-status enabled \u2014 Zero Trust Network Access not enforced on any traffic flow. Consider enabling ZTNA on internet-facing access policies.",
+      "INFO: [VDOM dmz] ZTNA: no policies have ztna-status enabled \u2014 Zero Trust Network Access not enforced on any traffic flow. Consider enabling ZTNA on internet-facing access policies."
     ],
     "Firewall Policies": [
       "HIGH: [VDOM root] UTM disabled on accept policy \u2014 all security profiles bypassed.",
@@ -711,16 +749,6 @@
       "MEDIUM: [VDOM root] SSL-VPN portal 'full-access': OS check not enabled \u2014 non-compliant [REDACTED]points can connect.",
       "INFO: [VDOM root] SSL-VPN portal 'full-access': concurrent login limit not enabled \u2014 account sharing undetected."
     ],
-    "Logging": [
-      "MEDIUM: [VDOM root] Logging: FortiAnalyzer (FA1) not enabled \u2014 no centralized log management.",
-      "MEDIUM: [VDOM root] Logging: syslogd1 using UDP \u2014 logs may be lost under load; use TCP or TLS.",
-      "INFO: [VDOM root] Logging: syslogd1 not using TLS \u2014 log data in cleartext.",
-      "INFO: [VDOM root] Logging: log-invalid-packet not enabled \u2014 malformed/invalid packets not logged.",
-      "MEDIUM: [VDOM dmz] Logging: FortiAnalyzer (FA1) not enabled \u2014 no centralized log management.",
-      "MEDIUM: [VDOM dmz] Logging: syslogd1 using UDP \u2014 logs may be lost under load; use TCP or TLS.",
-      "INFO: [VDOM dmz] Logging: syslogd1 not using TLS \u2014 log data in cleartext.",
-      "INFO: [VDOM dmz] Logging: log-invalid-packet not enabled \u2014 malformed/invalid packets not logged."
-    ],
     "DoS Policies": [
       "MEDIUM: [VDOM root] No DoS policies configured \u2014 no flood/anomaly protection rules active.",
       "MEDIUM: [VDOM dmz] No DoS policies configured \u2014 no flood/anomaly protection rules active."
@@ -734,27 +762,6 @@
       "MEDIUM: [VDOM root] IPS Sensor 'default-ips': botnet scanning in monitor mode \u2014 C2 connections are logged but not blocked. Change to 'block'.",
       "MEDIUM: [VDOM root] IPS Sensor 'default-ips': block-malicious-url disabled \u2014 known C2/malware URLs not blocked at IPS layer.",
       "HIGH: [VDOM dmz] IPS DoS: no IPS sensors configured \u2014 no signature-based DoS/anomaly protection."
-    ],
-    "Anti-DoS Hardening": [
-      "INFO: [VDOM root] TCP Hardening: tcp-halfopen-timer not explicitly set \u2014 default may be too permissive.",
-      "MEDIUM: [VDOM root] TCP Hardening: anti-replay is not set to 'strict' \u2014 packet replay attacks possible at the global level. CLI: config system global \u2192 set anti-replay strict",
-      "INFO: [VDOM root] TCP Hardening: ip-src-check-on-tx not enabled \u2014 spoofed source IP packets may not be dropped on transmit. CLI: config system global \u2192 set ip-src-check-on-tx enable",
-      "MEDIUM: [VDOM root] Resource Limits: 'config system resource-limit' not configured \u2014 no per-user or global session count ceilings. Under a flood attack, the session table can be exhausted. CLI: config system resource-limit \u2192 set type ipsec \u2192 set max-user-limit 1000",
-      "INFO: [VDOM root] NP Offload: no NP7/NP6 DoS offload config detected \u2014 either this platform has no NP ASIC or offload is unconfigured. On NP-capable hardware, DoS offload dramatically reduces CPU impact.",
-      "HIGH: [VDOM root] Mgmt Exposure: HTTPS management on WAN interface 'wan1' \u2014 management plane directly reachable from internet; restrict with local-in-policy or remove from allowaccess. CLI: config system interface \u2192 edit wan1 \u2192 set allowaccess (remove https)",
-      "HIGH: [VDOM root] Mgmt Exposure: SSH on WAN interface 'wan1' \u2014 brute-force target; restrict via local-in-policy to admin IPs only.",
-      "CRITICAL: [VDOM root] Mgmt Exposure: HTTP management on WAN interface 'wan1' \u2014 cleartext management on internet-facing interface is critical risk.",
-      "MEDIUM: [VDOM root] Mgmt Exposure: ICMP/ping enabled on WAN interface 'wan1' \u2014 aids attacker reconnaissance and is an ICMP flood target. CLI: config system interface \u2192 edit wan1 \u2192 unset allowaccess ping",
-      "CRITICAL: [VDOM root] Mgmt Exposure: SNMP on WAN interface 'wan1' \u2014 community string exposed to internet; immediate risk.",
-      "CRITICAL: [VDOM root] Mgmt Exposure: Telnet on WAN interface 'wan1' \u2014 cleartext, remove immediately.",
-      "HIGH: [VDOM root] Local-in: no local-in-policies configured on WAN interfaces \u2014 FortiGate control plane (management, VPN, BGP, etc.) has no explicit source restriction. An attacker can target these services directly. CLI: config firewall local-in-policy \u2192 edit 1 \u2192 set intf wan1 \u2192 set srcaddr <admin-ip-range> \u2192 set action accept",
-      "MEDIUM: [VDOM root] Policy Exposure: 3 accept policy/policies with source 'all' and no IPS sensor \u2014 these policies have no rate-limiting layer; pair with a DoS policy on the same inbound interface.",
-      "INFO: [VDOM dmz] TCP Hardening: tcp-halfopen-timer not explicitly set \u2014 default may be too permissive.",
-      "MEDIUM: [VDOM dmz] TCP Hardening: anti-replay is not set to 'strict' \u2014 packet replay attacks possible at the global level. CLI: config system global \u2192 set anti-replay strict",
-      "INFO: [VDOM dmz] TCP Hardening: ip-src-check-on-tx not enabled \u2014 spoofed source IP packets may not be dropped on transmit. CLI: config system global \u2192 set ip-src-check-on-tx enable",
-      "MEDIUM: [VDOM dmz] Resource Limits: 'config system resource-limit' not configured \u2014 no per-user or global session count ceilings. Under a flood attack, the session table can be exhausted. CLI: config system resource-limit \u2192 set type ipsec \u2192 set max-user-limit 1000",
-      "INFO: [VDOM dmz] NP Offload: no NP7/NP6 DoS offload config detected \u2014 either this platform has no NP ASIC or offload is unconfigured. On NP-capable hardware, DoS offload dramatically reduces CPU impact.",
-      "HIGH: [VDOM dmz] Local-in: no local-in-policies configured on WAN interfaces \u2014 FortiGate control plane (management, VPN, BGP, etc.) has no explicit source restriction. An attacker can target these services directly. CLI: config firewall local-in-policy \u2192 edit 1 \u2192 set intf wan1 \u2192 set srcaddr <admin-ip-range> \u2192 set action accept"
     ],
     "Policy Intelligence": [
       "HIGH: [VDOM root] Coverage: only 0% of accept policies have IPS \u2014 large portion of traffic flows uninspected.",
@@ -796,30 +803,6 @@
       "CRITICAL: [VDOM root] SD-WAN: NO health-checks configured \u2014 link failures are UNDETECTED. SD-WAN cannot failover without health monitoring. CLI: config system sdwan \u2192 config health-check \u2192 edit MyHC \u2192 set server 8.8.8.8 \u2192 set interval 500 \u2192 set failtime 3",
       "MEDIUM: [VDOM root] SD-WAN: no traffic steering rules (service rules) configured \u2014 all traffic uses default load-balance mode without application-aware routing.",
       "INFO: [VDOM dmz] SD-WAN: SD-WAN is not enabled on this device."
-    ],
-    "Certificates": [
-      "MEDIUM: [VDOM root] Certificate 'gui-cert': self-signed \u2014 clients cannot properly validate this certificate without manually trusting the CA. Use a publicly trusted CA for external-facing services.",
-      "INFO: [VDOM root] Certificate 'gui-cert': key size not readable from config \u2014 verify manually with 'get vpn certificate local'.",
-      "MEDIUM: [VDOM dmz] Certificate 'gui-cert': self-signed \u2014 clients cannot properly validate this certificate without manually trusting the CA. Use a publicly trusted CA for external-facing services.",
-      "INFO: [VDOM dmz] Certificate 'gui-cert': key size not readable from config \u2014 verify manually with 'get vpn certificate local'."
-    ],
-    "Fabric Connectors": [
-      "HIGH: [VDOM root] Connector 'AWS-Prod' (aws): verify-certificate disabled \u2014 connector will accept ANY TLS certificate from the cloud provider API. MITM possible if DNS is poisoned. CLI: set verify-certificate enable",
-      "HIGH: [VDOM root] Connector 'AWS-Prod' (AWS): using static access-key/secret-key \u2014 long-lived credentials are high risk if config backup is exposed. Switch to IAM role with use-metadata-iam enable.",
-      "MEDIUM: [VDOM root] Connector 'AWS-Prod' (aws): update-interval 7200s (120min) \u2014 stale dynamic address objects; consider \u2264 60s for cloud environments.",
-      "HIGH: [VDOM root] Connector 'Azure-Corp' (azure): verify-certificate disabled \u2014 connector will accept ANY TLS certificate from the cloud provider API. MITM possible if DNS is poisoned. CLI: set verify-certificate enable",
-      "HIGH: [VDOM root] Connector 'Azure-Corp' (Azure): client-secret stored in config \u2014 treat config backup as a secret. Prefer managed identity where possible.",
-      "INFO: [VDOM root] EMS: no EMS server configured \u2014 [REDACTED]point posture check and ZTNA tag-based policies require EMS integration.",
-      "INFO: [VDOM root] ZTNA: no policies have ztna-status enabled \u2014 Zero Trust Network Access not enforced on any traffic flow. Consider enabling ZTNA on internet-facing access policies.",
-      "INFO: [VDOM root] SASE: FortiSASE connector not configured \u2014 cloud-delivered security service not integrated.",
-      "HIGH: [VDOM dmz] Connector 'AWS-Prod' (aws): verify-certificate disabled \u2014 connector will accept ANY TLS certificate from the cloud provider API. MITM possible if DNS is poisoned. CLI: set verify-certificate enable",
-      "HIGH: [VDOM dmz] Connector 'AWS-Prod' (AWS): using static access-key/secret-key \u2014 long-lived credentials are high risk if config backup is exposed. Switch to IAM role with use-metadata-iam enable.",
-      "MEDIUM: [VDOM dmz] Connector 'AWS-Prod' (aws): update-interval 7200s (120min) \u2014 stale dynamic address objects; consider \u2264 60s for cloud environments.",
-      "HIGH: [VDOM dmz] Connector 'Azure-Corp' (azure): verify-certificate disabled \u2014 connector will accept ANY TLS certificate from the cloud provider API. MITM possible if DNS is poisoned. CLI: set verify-certificate enable",
-      "HIGH: [VDOM dmz] Connector 'Azure-Corp' (Azure): client-secret stored in config \u2014 treat config backup as a secret. Prefer managed identity where possible.",
-      "INFO: [VDOM dmz] EMS: no EMS server configured \u2014 [REDACTED]point posture check and ZTNA tag-based policies require EMS integration.",
-      "INFO: [VDOM dmz] ZTNA: no policies have ztna-status enabled \u2014 Zero Trust Network Access not enforced on any traffic flow. Consider enabling ZTNA on internet-facing access policies.",
-      "INFO: [VDOM dmz] SASE: FortiSASE connector not configured \u2014 cloud-delivered security service not integrated."
     ],
     "AI/LLM Security": [
       "MEDIUM: [VDOM root] AI/LLM Audit: LLM profiles are defined but none are attached to any firewall policy \u2014 AI traffic inspection is configured but not enforced.",

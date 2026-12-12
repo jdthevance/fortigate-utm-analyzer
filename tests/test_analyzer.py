@@ -420,6 +420,46 @@ class FindingObjectTests(unittest.TestCase):
         self.assertLess(sum(1 for x in fs if not x["object"]), len(fs) // 10)
 
 
+class DeviceWideFindingTests(unittest.TestCase):
+    """On multi-VDOM configs, device-wide settings are reported once, under global."""
+
+    @classmethod
+    def setUpClass(cls):
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run([sys.executable, str(ROOT / "utm.py"), "-c",
+                            str(ROOT / "tests/fixtures/golden/multi_vdom.conf"), "--all",
+                            "--findings-json", "--out-dir", tmp],
+                           capture_output=True, text=True, timeout=300, check=True)
+            cls.findings = json.loads((Path(tmp) / "multi_vdom.conf_findings.json").read_text())["findings"]
+            cls.files = {p.name for p in Path(tmp).iterdir()}
+
+    def vdoms(self, domain, needle):
+        return sorted(x["vdom"] for x in self.findings if x["domain"] == domain and needle in x["title"])
+
+    def test_global_settings_reported_once(self):
+        self.assertEqual(self.vdoms("Logging", "FortiAnalyzer (FA1) not enabled"), ["global"])
+        self.assertEqual(self.vdoms("Anti-DoS Hardening", "Telnet on WAN interface 'wan1'"), ["global"])
+        self.assertEqual(self.vdoms("Anti-DoS Hardening", "anti-replay"), ["global"])
+        self.assertEqual(self.vdoms("Fabric Connectors", "SASE"), ["global"])
+
+    def test_objects_audited_where_defined(self):
+        # gui-cert and the AWS connector are defined under 'config global'.
+        self.assertEqual(self.vdoms("Certificates", "'gui-cert': self-signed"), ["global"])
+        self.assertEqual(self.vdoms("Fabric Connectors", "'AWS-Prod' (aws): verify-certificate"), ["global"])
+        self.assertIn("multi_vdom.conf_global_certificate_report.txt", self.files)
+
+    def test_per_vdom_settings_stay_per_vdom(self):
+        self.assertEqual(self.vdoms("Logging", "log-invalid-packet"), ["dmz", "root"])
+        self.assertEqual(self.vdoms("Fabric Connectors", "ZTNA: no policies"), ["dmz", "root"])
+        self.assertEqual(self.vdoms("Anti-DoS Hardening", "no local-in-policies configured on WAN"), ["dmz", "root"])
+
+    def test_single_vdom_logging_unchanged(self):
+        args = ({}, {}, {}, {}, {}, {}, {}, {}, {"admin": "disable"}, {}, {})
+        both = utm.logging_weaknesses(*args)
+        self.assertEqual(sorted(both), sorted(utm.logging_weaknesses(*args, part="global")
+                                              + utm.logging_weaknesses(*args, part="vdom")))
+
+
 class CliTests(unittest.TestCase):
     def test_findings_json(self):
         with tempfile.TemporaryDirectory() as tmp:
