@@ -1,0 +1,9 @@
+FortiGate RADIUS Audit
+================================================================================
+
+─── Scope ─────────────────────────────────────────────────────────────────────
+Not applicable: no configured objects in supplied scope
+
+─── Limitations ───────────────────────────────────────────────────────────────
+New checks evaluate explicit settings; absent version-dep[REDACTED]ent values remain unknown. No live session or identity-provider state is tested.
+New BGP/authentication checks keep VDOMs separate. Legacy audit domains still use the first matching block and must not be treated as complete multi-VDOM coverage.

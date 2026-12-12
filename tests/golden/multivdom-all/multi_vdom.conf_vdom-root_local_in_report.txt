@@ -1,0 +1,12 @@
+FortiGate Local-in Policy Audit
+================================================================================
+
+─── Local-in policies ─────────────────────────────────────────────────────────
+IPv4=1, IPv6=0
+
+─── Findings ──────────────────────────────────────────────────────────────────
+Findings:
+  [MEDIUM] Local-in: policy without specific interface binding — applies to all interfaces.
+  [HIGH] Local-in: source is 'all' — FortiGate management services accessible from any host.
+  [MEDIUM] Local-in: service ALL — restrict to required management protocols only.
+  [CRITICAL] Local-in: ACCEPT from 'all' sources — FortiGate control plane broadly exposed.

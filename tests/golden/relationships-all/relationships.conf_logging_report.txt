@@ -1,0 +1,31 @@
+FortiGate Logging & SIEM Audit
+================================================================================
+
+─── Logging Configuration ─────────────────────────────────────────────────────
++-------------------------------------------------------------+
+| FortiAnalyzer 1 Status   |                                  |
+| FortiAnalyzer 1 Server   |                                  |
+| FortiAnalyzer 1 Encrypt  |                                  |
+| FortiAnalyzer 1 Reliable |                                  |
+| FortiAnalyzer 2 Status   |                                  |
+| FortiAnalyzer 3 Status   |                                  |
+| Syslogd 1 Status         |                                  |
+| Syslogd 1 Server         |                                  |
+| Syslogd 1 Mode           |                                  |
+| Syslogd 1 Encrypt        |                                  |
+| Syslogd 2 Status         |                                  |
+| Syslogd 3 Status         |                                  |
+| Syslogd 4 Status         |                                  |
+| Log Invalid Packet       |                                  |
+| Event Filter: Admin      |                                  |
+| Event Filter: System     |                                  |
+| Event Filter: VPN        |                                  |
+| Event Filter: Endpoint   |                                  |
+| Disk Logging Status      |                                  |
+| Disk Full Action         |                                  |
+| Disk Roll Day            |                                  |
++-------------------------------------------------------------+
+Findings:
+  [MEDIUM] Logging: FortiAnalyzer (FA1) not enabled — no centralized log management.
+  [HIGH] Logging: no remote log destination (FortiAnalyzer or syslog) configured — logs local only.
+  [INFO] Logging: log-invalid-packet not enabled — malformed/invalid packets not logged.

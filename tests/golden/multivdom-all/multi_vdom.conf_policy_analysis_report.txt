@@ -1,0 +1,373 @@
+================================================================================
+=========================== FIREWALL POLICY ANALYSIS ===========================
+================================================================================
+
+  Config        : <TMP>/multi_vdom.conf
+  Generated     : <TIMESTAMP>
+  Hit counts    : not imported (unused-policy and traffic checks limited)
+  Findings      : CRITICAL 1  HIGH 14  MEDIUM 10  INFO 11
+
+  VDOM root: 3 policies (2 enabled)
+    firewall policy: 0 covers, 0 exact duplicates, 0 partial overlaps, 0 possible (FQDN/unknown objects), 0 pairs compared
+    Internet-facing: virtual-wan-link, wan1
+  VDOM dmz: 6 policies (6 enabled)
+    firewall policy: 3 covers, 1 exact duplicates, 0 partial overlaps, 0 possible (FQDN/unknown objects), 4 pairs compared
+    Internet-facing: wan1
+
+  How to read this report
+    Exact shadowing means a later rule can never be reached. Partial overlap
+    means only some of its traffic is decided by an earlier rule. Removal
+    advice is marked VALIDATED, UNVALIDATED or BLOCKED: only VALIDATED
+    advice is backed by hit counts and a dep[REDACTED]ency check. All CLI shown is
+    a review example; this tool never changes the firewall.
+
+--------------------------------------------------------------------------------
+  POLICY RELATIONSHIPS (3)
+--------------------------------------------------------------------------------
+
+  [HIGH] Exact shadowing: policy #40 ('block-rdp-to-apps') can never match
+  because earlier policy #10 ('LAN-any') covers all of its traffic with a
+  different action [dmz / REL-SHADOW]
+         #10 ('LAN-any') [internal -> servers | LAN -> all | ALL |
+         ACCEPT] is evaluated first and matches every session that #40
+         ('block-rdp-to-apps') [internal -> servers | LAN -> App-
+         Servers | RDP | DENY] would match. Result: the block in #40
+         ('block-rdp-to-apps') never applies: that traffic is ACCEPTED
+         by #10 ('LAN-any').
+         Action: Decide which intent is correct. If #40 ('block-rdp-to-
+         apps')'s deny is int[REDACTED]ed, move it above #10 ('LAN-any'). Do
+         not delete either rule until the intent is confirmed.
+           # Review example - check the effect before applying
+           config firewall policy
+               move 40 before 10
+           [REDACTED]
+
+  [MED]  Duplicate policy: #50 ('dup-of-20') matches exactly the same traffic
+  as earlier #20 ('LAN-critical-https') (same action) [dmz / DUP-EXACT]
+         #20 ('LAN-critical-https') [internal -> servers | LAN ->
+         Critical-Servers | HTTPS | ACCEPT] is evaluated first and
+         matches every session that #50 ('dup-of-20') [internal ->
+         servers | LAN -> Critical-Servers | HTTPS | ACCEPT] would
+         match. Settings are the same.
+         Removal: UNVALIDATED - do not remove on this evidence alone
+         Action: Keep one. Unvalidated: no hit counts were imported, so
+         actual traffic use is unknown. Re-run with --hitcounts before
+         removing anything.
+
+  [MED]  Policy #20 ('LAN-critical-https') is unreachable: earlier policy #10
+  ('LAN-any') already matches all of its traffic with the same action [dmz /
+  REL-REDUNDANT]
+         #10 ('LAN-any') [internal -> servers | LAN -> all | ALL |
+         ACCEPT] is evaluated first and matches every session that #20
+         ('LAN-critical-https') [internal -> servers | LAN -> Critical-
+         Servers | HTTPS | ACCEPT] would match. #20 ('LAN-critical-
+         https')'s own settings never take effect (ips-sensor, utm-
+         status), so its traffic gets #10 ('LAN-any')'s profiles and
+         logging instead.
+         Removal: UNVALIDATED - do not remove on this evidence alone
+         Action: If #20 ('LAN-critical-https')'s stricter settings are
+         int[REDACTED]ed, move it above #10 ('LAN-any'). Otherwise it is a
+         removal candidate. Unvalidated: no hit counts were imported,
+         so actual traffic use is unknown. Re-run with --hitcounts
+         before removing anything.
+           # Review example - check the effect before applying
+           config firewall policy
+               move 20 before 10
+           [REDACTED]
+
+--------------------------------------------------------------------------------
+  TRUST RELATIONSHIPS (1)
+--------------------------------------------------------------------------------
+
+  [HIGH] Inappropriate trust relationship: policy #30 ('Guest-to-internal')
+  lets Guest-WiFi (guest) reach LAN-Zone (internal) on all services [dmz /
+  TRUST-GUEST-TO-INTERNAL]
+         Source network trust: guest (guest network (name or open
+         SSID)). Destination trust: internal (all zone members are
+         internal). Destination: Internal-Network (16,777,216
+         addresses). A guest network should not have this kind of
+         access to an internal network.
+         Action: Limit this policy to the specific servers and ports
+         the business needs, or remove the access. If the zone guess is
+         wrong, set the real trust level with --trust-map.
+
+--------------------------------------------------------------------------------
+  PERMISSIVE OBJECTS (6)
+--------------------------------------------------------------------------------
+
+  [HIGH] Policy #30 ('Guest-to-internal') has a very broad destination:
+  16,777,216 IPv4 addresses (about a /8) [dmz / PERM-BROAD-DST]
+         Destination objects Internal-Network resolve to 10.0.0.0/8.
+         Action: Narrow the destination to the hosts or subnets that
+         actually need this access.
+
+  [HIGH] Object 'Everything-Internal' looks specific but resolves to every IP
+  address (same as 'all') [dmz / PERM-HIDDEN-ANY]
+         Used by 1 accept policy: #60 ('internet'). Reviewers reading
+         the rule see a named object and may not notice it allows
+         everything.
+         Action: Redefine 'Everything-Internal' to the subnets it is
+         meant to represent, or rename it so the breadth is obvious.
+
+  [HIGH] Policy #10 ('LAN-any') permits access to every destination on every
+  service, beyond any single business requirement [dmz / PERM-UNRESTRICTED]
+         From LAN (internal) to any address on servers with all
+         protocols.
+         Action: Use traffic logs (FortiAnalyzer or FortiView) to list
+         the destinations and ports actually used, then replace this
+         rule with specific ones. Keep it until replacements are in
+         place.
+
+  [INFO] Policy #10 ('LAN-any') uses 'all' as destination [dmz / PERM-ANY-DST]
+         Also scored by the legacy firewall policy audit (-f).
+         Action: Restrict the destination to the networks that need
+         this rule.
+
+  [INFO] Policy #2 ('Internet_to_DMZ') uses 'all' as destination [root / PERM-
+  ANY-DST]
+         Also scored by the legacy firewall policy audit (-f).
+         Action: Restrict the destination to the networks that need
+         this rule.
+
+  [INFO] Policy #1 ('LAN_to_Internet') uses 'all' as source [root / PERM-ANY-
+  SRC]
+         Also scored by the legacy firewall policy audit (-f).
+         Action: Restrict the source to the networks that need this
+         rule.
+
+--------------------------------------------------------------------------------
+  SERVICE EXPOSURE (5)
+--------------------------------------------------------------------------------
+
+  [HIGH] Policy #2 ('Internet_to_DMZ') allows all services from the internet
+  [root / SVC-ALL]
+         Every protocol and port is allowed from all to all.
+         Action: Replace ALL with the specific services the application
+         needs.
+
+  [MED]  Policy #10 ('LAN-any') allows all services from internal networks
+  [dmz / SVC-ALL]
+         Every protocol and port is allowed from LAN to all.
+         Action: Replace ALL with the specific services the application
+         needs.
+
+  [MED]  Policy #30 ('Guest-to-internal') allows all services from guest
+  networks [dmz / SVC-ALL]
+         Every protocol and port is allowed from Guest-Net to Internal-
+         Network.
+         Action: Replace ALL with the specific services the application
+         needs.
+
+  [MED]  Policy #60 ('internet') allows all services from internal networks
+  [dmz / SVC-ALL]
+         Every protocol and port is allowed from Everything-Internal to
+         all.
+         Action: Replace ALL with the specific services the application
+         needs.
+
+  [MED]  Policy #1 ('LAN_to_Internet') allows all services from internal
+  networks [root / SVC-ALL]
+         Every protocol and port is allowed from all to all.
+         Action: Replace ALL with the specific services the application
+         needs.
+
+--------------------------------------------------------------------------------
+  INTERNET ACCESS (3)
+--------------------------------------------------------------------------------
+
+  [CRIT] Policy #2 ('Internet_to_DMZ') lets anyone on the internet reach any
+  address behind dmz on any service [root / INET-INBOUND-OPEN]
+         Inbound from wan1 with source 'any' and no VIP (port-forward)
+         in the destination.
+         Action: Publish only specific servers through VIPs, restrict
+         the source where possible, and remove broad inbound rules.
+
+  [HIGH] Unrestricted internet access: policy #60 ('internet') lets any source
+  reach any internet host on any service [dmz / INET-OUTBOUND-OPEN]
+         Source: 4,294,967,296 addresses via internal. Not all of IPS,
+         antivirus and web filtering are applied, so malware downloads,
+         command-and-control and data exfiltration are unchecked.
+         Action: Allow web (HTTP/HTTPS) and DNS through inspected
+         rules, and allow other services only to the destinations that
+         need them.
+
+  [HIGH] Unrestricted internet access: policy #1 ('LAN_to_Internet') lets any
+  source reach any internet host on any service [root / INET-OUTBOUND-OPEN]
+         Source: 4,294,967,296 addresses via port1. Not all of IPS,
+         antivirus and web filtering are applied, so malware downloads,
+         command-and-control and data exfiltration are unchecked.
+         Action: Allow web (HTTP/HTTPS) and DNS through inspected
+         rules, and allow other services only to the destinations that
+         need them.
+
+--------------------------------------------------------------------------------
+  UTM INSPECTION (9)
+--------------------------------------------------------------------------------
+
+  [HIGH] Policy #30 ('Guest-to-internal') accepts traffic with no security
+  inspection [dmz / INSPECT-NONE]
+         Guest-WiFi -> LAN-Zone on ALL. Without utm-status enable, IPS,
+         antivirus and other profiles do not run.
+         Action: Enable UTM and apply at least an IPS sensor and
+         antivirus.
+
+  [HIGH] Policy #60 ('internet') accepts traffic with no security inspection
+  [dmz / INSPECT-NONE]
+         internal -> wan1 on ALL. Without utm-status enable, IPS,
+         antivirus and other profiles do not run.
+         Action: Enable UTM and apply at least an IPS sensor and
+         antivirus.
+
+  [HIGH] Policy #1 ('LAN_to_Internet') accepts traffic with no security
+  inspection [root / INSPECT-NONE]
+         port1 -> wan1 on ALL. Without utm-status enable, IPS,
+         antivirus and other profiles do not run.
+         Action: Enable UTM and apply at least an IPS sensor and
+         antivirus.
+
+  [HIGH] Policy #2 ('Internet_to_DMZ') accepts traffic with no security
+  inspection [root / INSPECT-NONE]
+         wan1 -> dmz on ALL. Without utm-status enable, IPS, antivirus
+         and other profiles do not run.
+         Action: Enable UTM and apply at least an IPS sensor and
+         antivirus.
+
+  [MED]  Policy #10 ('LAN-any') accepts traffic with no security inspection
+  [dmz / INSPECT-NONE]
+         internal -> servers on ALL. Without utm-status enable, IPS,
+         antivirus and other profiles do not run.
+         Action: Enable UTM and apply at least an IPS sensor and
+         antivirus.
+
+  [INFO] Policy #20 ('LAN-critical-https') is missing security profiles that
+  fit its traffic: antivirus [dmz / INSPECT-MISSING]
+         Chosen from the services it allows (tcp/443). Not asked for,
+         because they do not fit this traffic: email filter, web
+         filter, WAF.
+         Action: Add the missing profiles to the policy.
+
+  [INFO] Policy #50 ('dup-of-20') is missing security profiles that fit its
+  traffic: antivirus [dmz / INSPECT-MISSING]
+         Chosen from the services it allows (tcp/443). Not asked for,
+         because they do not fit this traffic: email filter, web
+         filter, WAF.
+         Action: Add the missing profiles to the policy.
+
+  [INFO] Policy #20 ('LAN-critical-https') carries encrypted traffic with no
+  SSL/SSH inspection profile [dmz / INSPECT-TLS-SHALLOW]
+         IPS and antivirus cannot see inside TLS without deep
+         inspection.
+         Action: Use a deep-inspection profile where policy and privacy
+         rules allow.
+
+  [INFO] Policy #50 ('dup-of-20') carries encrypted traffic with no SSL/SSH
+  inspection profile [dmz / INSPECT-TLS-SHALLOW]
+         IPS and antivirus cannot see inside TLS without deep
+         inspection.
+         Action: Use a deep-inspection profile where policy and privacy
+         rules allow.
+
+--------------------------------------------------------------------------------
+  LOGGING (5)
+--------------------------------------------------------------------------------
+
+  [HIGH] Policy #60 ('internet') accepts traffic without logging it [dmz /
+  LOG-NONE]
+         logtraffic is disable: no record of who connected where, which
+         blocks incident investigation.
+         Action: Set logtraffic all (or at least utm).
+           config firewall policy
+               edit 60
+                   set logtraffic all
+               [REDACTED]
+           [REDACTED]
+
+  [HIGH] Policy #1 ('LAN_to_Internet') accepts traffic without logging it
+  [root / LOG-NONE]
+         logtraffic is disable: no record of who connected where, which
+         blocks incident investigation.
+         Action: Set logtraffic all (or at least utm).
+           config firewall policy
+               edit 1
+                   set logtraffic all
+               [REDACTED]
+           [REDACTED]
+
+  [MED]  Traffic dropped by the implicit deny rule is not logged [dmz / LOG-
+  IMPLICIT-DENY]
+         config log setting: fwpolicy-implicit-log is not enable.
+         Action: Enable it to see traffic no policy allows.
+           config log setting
+               set fwpolicy-implicit-log enable
+           [REDACTED]
+
+  [MED]  Traffic dropped by the implicit deny rule is not logged [root / LOG-
+  IMPLICIT-DENY]
+         config log setting: fwpolicy-implicit-log is not enable.
+         Action: Enable it to see traffic no policy allows.
+           config log setting
+               set fwpolicy-implicit-log enable
+           [REDACTED]
+
+  [INFO] 1 accept policy logs only security events, not every session [root /
+  LOG-UTM-ONLY]
+         Policies: #2 ('Internet_to_DMZ'). Sessions with no security
+         event leave no log.
+         Action: Use logtraffic all on rules where you need full flow
+         records.
+
+--------------------------------------------------------------------------------
+  UNUSED POLICIES (3)
+--------------------------------------------------------------------------------
+
+  [INFO] Unused-policy detection did not run: no hit counts imported [dmz /
+  USAGE-NEEDS-HITS]
+         The config shows what rules allow, not what traffic uses them.
+         Action: Export policy hit counts (FortiGate GUI, REST API
+         /api/v2/monitor/firewall/policy, or FortiManager) and re-run
+         with --hitcounts FILE --hit-window-days N.
+
+  [INFO] Policy #3 ('Management_Access') is disabled [root / POL-DISABLED]
+         Removal: UNVALIDATED - do not remove on this evidence alone
+         Action: Removal candidate, after validation. Unvalidated: no
+         hit counts were imported, so actual traffic use is unknown.
+         Re-run with --hitcounts before removing anything.
+
+  [INFO] Unused-policy detection did not run: no hit counts imported [root /
+  USAGE-NEEDS-HITS]
+         The config shows what rules allow, not what traffic uses them.
+         Action: Export policy hit counts (FortiGate GUI, REST API
+         /api/v2/monitor/firewall/policy, or FortiManager) and re-run
+         with --hitcounts FILE --hit-window-days N.
+
+--------------------------------------------------------------------------------
+  EXPOSURE RISK (1)
+--------------------------------------------------------------------------------
+
+  [MED]  Policy #2 ('Internet_to_DMZ') has exposure score 70/100: internet
+  (4,294,967,296 addresses) to dmz (4,294,967,296 addresses) on all protocols
+  [root / EXPOSURE-SCORE]
+         Mitigation factor 1.0 (1.0 = no inspection). Activity: config
+         only (no hit counts).
+         Action: Reduce the source, destination or services, or add
+         inspection. Highest scores first.
+
+--------------------------------------------------------------------------------
+  EXPOSURE RANKING - VDOM root (top 15, score 0-100)
+--------------------------------------------------------------------------------
+  Score  Policy     From                   To                     Activity
+     70  #2         internet 4,294,967,296 dmz 4,294,967,296      config only (no hit counts)
+     12  #1         internal 4,294,967,296 internet 4,294,967,296 config only (no hit counts)
+
+--------------------------------------------------------------------------------
+  EXPOSURE RANKING - VDOM dmz (top 15, score 0-100)
+--------------------------------------------------------------------------------
+  Score  Policy     From                   To                     Activity
+     58  #30        guest 256              internal 16,777,216    config only (no hit counts)
+     31  #10        internal 65,536        internal 4,294,967,296 config only (no hit counts)
+     12  #60        internal 4,294,967,296 internet 4,294,967,296 config only (no hit counts)
+      6  #20        internal 65,536        internal 256           config only (no hit counts)
+      6  #50        internal 65,536        internal 256           config only (no hit counts)
+
+================================================================================
+  Finished in <ELAPSED> s

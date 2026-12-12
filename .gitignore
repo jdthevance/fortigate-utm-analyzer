@@ -48,3 +48,6 @@ ENV/
 
 # Hand-written sample configs used by the tests (not real backups)
 !tests/fixtures/**/*.conf
+
+# Golden outputs of the sanitized test fixtures (scripts/golden.py)
+!tests/golden/**

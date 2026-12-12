@@ -1,0 +1,17 @@
+FortiGate High Availability Audit
+================================================================================
+
+─── HA Configuration ──────────────────────────────────────────────────────────
++-----------------------------------------------------------+
+| Mode                   |                                  |
+| Password               | (not set)                        |
+| HB Device              |                                  |
+| HB Encryption          |                                  |
+| HB Interval            |                                  |
+| Monitor Interfaces     |                                  |
+| Config Sync            |                                  |
+| Session Pickup         |                                  |
+| Mgmt Interface         |                                  |
++-----------------------------------------------------------+
+Findings:
+  [INFO] HA: HA mode not configured — standalone operation assumed.
