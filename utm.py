@@ -3982,10 +3982,14 @@ def vip_weaknesses(vip: Dict, policies: List[Dict]) -> List[str]:
     if not comment:
         findings.append(f(I, f"VIP '{name}': no comment — document the purpose of this port-forward."))
 
-    # Check exposed port risks
+    # Check exposed port risks (each port once: extport and mappedport are often equal)
+    checked_ports = set()
     for port_str in [ext_p, map_p]:
         for port_token in port_str.split():
             port_clean = port_token.split("-")[0].strip()
+            if port_clean in checked_ports:
+                continue
+            checked_ports.add(port_clean)
             if port_clean in RISKY_PORTS:
                 svc_name, severity, detail = RISKY_PORTS[port_clean]
                 findings.append(f(severity,
@@ -5447,6 +5451,52 @@ class Finding(str):
         return obj
 
 
+class FindingList(list):
+    """One audit area's findings plus, per finding, the object it is about.
+
+    ``objects[i]`` is an ``(object, object_type)`` tuple shared by every
+    finding about that object, or ``None``. Keeping it beside the findings
+    costs one list slot per finding; a large config yields hundreds of
+    thousands of findings, so a dict per finding would cost about 100 MB.
+    Concatenation and ``extend`` keep the two lists aligned.
+    """
+    __slots__ = ("objects",)
+
+    def __init__(self, items=(), objects=None):
+        super().__init__(items)
+        self.objects = list(objects) if objects is not None else [None] * len(self)
+
+    def __add__(self, other):
+        return FindingList(list(self) + list(other), self.objects + objects_of(other))
+
+    def __radd__(self, other):
+        return FindingList(list(other) + list(self), objects_of(other) + self.objects)
+
+    def append(self, item, ref=None):
+        super().append(item)
+        self.objects.append(ref)
+
+    def extend(self, items):
+        items = list(items) if not isinstance(items, list) else items
+        refs = objects_of(items)
+        super().extend(items)
+        self.objects.extend(refs)
+
+
+def objects_of(items):
+    """The object references of a findings list (all ``None`` for a plain list)."""
+    return list(items.objects) if isinstance(items, FindingList) else [None] * len(items)
+
+
+def finding_details(item, ref):
+    """Details of one finding, with the object from ``ref`` unless it names its own."""
+    details = dict(getattr(item, "details", None) or {})
+    if ref is not None and not details.get("object"):
+        details["object"], _ = ref
+        details.setdefault("object_type", ref[1])
+    return details
+
+
 class ReportRedactor:
     """Remove configured credential values, including multiline quoted material.
 
@@ -5590,10 +5640,26 @@ def split_vdoms(text: str):
     return "\n".join(glob), vdoms
 
 
-def label_vdom(finding: str, vdom: str) -> "Finding":
+def per_object(objects, check, object_type):
+    """Run ``check`` on each parsed object and record which object each finding is about."""
+    out = FindingList()
+    for o in objects:
+        ref = (str(o.get("_id", "")), object_type)
+        for fd in check(o):
+            out.append(fd, ref)
+    return out
+
+
+def on_settings(findings, section):
+    """Record the configuration section a single-section check read."""
+    ref = (section, "settings")
+    return FindingList(findings, [ref] * len(findings))
+
+
+def label_vdom(finding: str, vdom: str, ref=None) -> "Finding":
     """Tag a legacy finding with the VDOM it came from (text and details)."""
     severity, _, title = str(finding).partition(": ")
-    details = dict(getattr(finding, "details", {}))
+    details = finding_details(finding, ref)
     details.setdefault("vdom", vdom)
     return Finding(severity, title if vdom == "global" else "[VDOM {}] {}".format(vdom, title), **details)
 
@@ -5612,11 +5678,12 @@ def detect_metadata(config_text, config_path):
 def iter_html_findings(all_findings, redactor):
     """Yield one sanitized HTML finding dict at a time (keeps peak memory flat)."""
     for domain, items in all_findings.items():
+        refs = objects_of(items)
         for ordinal, item in enumerate(items):
             severity, sep, title = item.partition(':')
             if severity not in (C, H, M, I) or not sep:
                 raise ValueError('Finding lacks a supported severity: {}'.format(domain))
-            details = dict(getattr(item, 'details', {}))
+            details = finding_details(item, refs[ordinal])
             obj_match = re.search(r"(?:Policy\s+#?(\d+)|'([^']+)')", title)
             obj = details.pop('object', None)
             if obj is None and obj_match:
@@ -5627,6 +5694,7 @@ def iter_html_findings(all_findings, redactor):
                 id=hashlib.sha256(stable.encode('utf-8')).hexdigest()[:16],
                 severity=severity, domain=domain, title=title.strip(),
                 description=details.pop('description', title.strip()), object=obj or '',
+                object_type=details.pop('object_type', ''),
                 vdom=details.pop('vdom', 'Unscoped (legacy)'),
                 evidence=details.pop('evidence', 'See the original finding and technical references.'),
                 impact=details.pop('impact', 'Impact depends on the deployment; review the finding in context.'),
@@ -5660,10 +5728,10 @@ def build_html_data(all_findings, config_text, config_path, references=None,
             'references': redactor.clean(references or {}), 'notes': redactor.clean(coverage_notes or [])}
 
 
-HTML_FINDING_FIELDS = ('id', 'severity', 'domain', 'title', 'description', 'object', 'vdom',
+HTML_FINDING_FIELDS = ('id', 'severity', 'domain', 'title', 'description', 'object', 'object_type', 'vdom',
                        'evidence', 'impact', 'recommendation', 'cli', 'guidance')
 # Columns whose string values repeat across findings: stored once in a table.
-HTML_INTERNED = ('severity', 'domain', 'description', 'vdom', 'evidence', 'impact',
+HTML_INTERNED = ('severity', 'domain', 'description', 'object_type', 'vdom', 'evidence', 'impact',
                  'recommendation', 'cli', 'guidance')
 HTML_REFERENCE_LIMIT = 1000000  # characters of each technical reference kept in the HTML
 
@@ -6105,7 +6173,7 @@ HTML_SCRIPT = r'''"use strict";
     d.id='finding-'+f.id;
     const head=el('summary','');
     const title=el('div','');
-    title.append(el('div','finding-title',f.title),el('div','finding-meta',[f.domain,f.object,f.vdom].filter(Boolean).join(' · ')));
+    title.append(el('div','finding-title',f.title),el('div','finding-meta',[f.domain,[f.object_type,f.object].filter(Boolean).join(' '),f.vdom].filter(Boolean).join(' · ')));
     head.append(el('span','badge '+f.severity.toLowerCase(),f.severity),title);
     d.append(head);
     function load(){
@@ -6528,7 +6596,8 @@ def typed_findings_document(all_findings, pa_result, config_text, config_path, r
         if domain == "Policy Analysis" and pa_result is not None:
             items.extend(typed.from_engine(fd, domain) for fd in pa_result.findings)
         else:
-            items.extend(typed.from_legacy(domain, fd) for fd in found)
+            items.extend(typed.from_legacy(domain, fd, details=finding_details(fd, ref))
+                         for fd, ref in zip(found, objects_of(found)))
     meta = detect_metadata(config_text, config_path)
     meta.pop("generated_at", None)  # same input, same document
     return typed.document(items, meta, redact)
@@ -6768,7 +6837,8 @@ Examples:
         all_findings: Dict[str, List[str]] = {}
 
         if args.s and scope == "vdom":
-            lf = [fn for l in local_in+local_in6 for fn in local_in_weaknesses(l)]
+            lf = (per_object(local_in, local_in_weaknesses, "local-in policy")
+                  + per_object(local_in6, local_in_weaknesses, "local-in policy6"))
             all_findings["Local-in"] = lf
             p = out("_local_in_report.txt")
             write_report(p, "FortiGate Local-in Policy Audit",
@@ -6780,22 +6850,23 @@ Examples:
             p = out("_firewall_policy_report.txt")
             generate_policy_report(policies, policies6, p)
             print(f"[+] Firewall policy report     -> {p}")
-            all_findings["Firewall Policies"] = [fn for pol in policies+policies6
-                                                  for fn in fw_policy_weaknesses(pol)]
+            all_findings["Firewall Policies"] = (
+                per_object(policies, fw_policy_weaknesses, "firewall policy")
+                + per_object(policies6, fw_policy_weaknesses, "firewall policy6"))
 
         if args.i and vd:
             p = out("_ssl_inspection_report.txt")
             generate_ssl_report(ssl_profiles, p)
             print(f"[+] SSL/SSH inspection report  -> {p}")
-            all_findings["SSL Inspection"] = [fn for prof in ssl_profiles
-                                               for fn in ssl_profile_weaknesses(prof)]
+            all_findings["SSL Inspection"] = per_object(ssl_profiles, ssl_profile_weaknesses,
+                                                        "ssl-ssh profile")
 
         if args.av and vd:
             p = out("_antivirus_report.txt")
             generate_av_report(av_profiles, p)
             print(f"[+] Antivirus report           -> {p}")
-            all_findings["Antivirus Profiles"] = [fn for prof in av_profiles
-                                                   for fn in av_profile_weaknesses(prof)]
+            all_findings["Antivirus Profiles"] = per_object(av_profiles, av_profile_weaknesses,
+                                                            "antivirus profile")
 
         if vd and (args.utm or any([args.ips, args.wf, args.app, args.dns, args.waf,
                             args.email, args.video, args.file, args.vpatch, args.llm])):
@@ -6806,52 +6877,52 @@ Examples:
                                           parse_sctp_filter(cfg_text), ssh_filter_p,
                                           llm_profiles, p)
             print(f"[+] UTM profiles report        -> {p}")
-            all_findings["IPS Sensors"]    = [fn for s in ips_sensors    for fn in ips_sensor_weaknesses(s)]
-            all_findings["Web Filter"]     = [fn for s in wf_profiles    for fn in wf_profile_weaknesses(s)]
-            all_findings["App Control"]    = [fn for s in app_profiles   for fn in app_profile_weaknesses(s)]
-            all_findings["DNS Filter"]     = [fn for s in dns_profiles   for fn in dns_profile_weaknesses(s)]
-            all_findings["WAF Profiles"]   = [fn for s in waf_profiles   for fn in waf_profile_weaknesses(s)]
-            all_findings["Email Filter"]   = [fn for s in email_profiles for fn in email_profile_weaknesses(s)]
-            all_findings["Video Filter"]   = [fn for s in video_profiles for fn in video_profile_weaknesses(s)]
-            all_findings["File Filter"]    = [fn for s in file_filter    for fn in file_filter_weaknesses(s)]
-            all_findings["Virtual Patch"]  = [fn for s in vpatch_profs  for fn in virtual_patch_weaknesses(s)]
-            all_findings["LLM Profiles"]   = [fn for s in llm_profiles  for fn in llm_profile_weaknesses(s)]
+            all_findings["IPS Sensors"]    = per_object(ips_sensors, ips_sensor_weaknesses, "ips sensor")
+            all_findings["Web Filter"]     = per_object(wf_profiles, wf_profile_weaknesses, "webfilter profile")
+            all_findings["App Control"]    = per_object(app_profiles, app_profile_weaknesses, "application list")
+            all_findings["DNS Filter"]     = per_object(dns_profiles, dns_profile_weaknesses, "dnsfilter profile")
+            all_findings["WAF Profiles"]   = per_object(waf_profiles, waf_profile_weaknesses, "waf profile")
+            all_findings["Email Filter"]   = per_object(email_profiles, email_profile_weaknesses, "emailfilter profile")
+            all_findings["Video Filter"]   = per_object(video_profiles, video_profile_weaknesses, "videofilter profile")
+            all_findings["File Filter"]    = per_object(file_filter, file_filter_weaknesses, "file-filter profile")
+            all_findings["Virtual Patch"]  = per_object(vpatch_profs, virtual_patch_weaknesses, "virtual-patch profile")
+            all_findings["LLM Profiles"]   = per_object(llm_profiles, llm_profile_weaknesses, "llm profile")
 
         if args.vpn and vd:
             p = out("_vpn_report.txt")
             generate_vpn_report(phase1, phase2, p)
             print(f"[+] VPN (IPsec) report         -> {p}")
-            all_findings["VPN Phase1"] = [fn for t in phase1 for fn in vpn_phase1_weaknesses(t)]
-            all_findings["VPN Phase2"] = [fn for t in phase2 for fn in vpn_phase2_weaknesses(t)]
+            all_findings["VPN Phase1"] = per_object(phase1, vpn_phase1_weaknesses, "ipsec phase1-interface")
+            all_findings["VPN Phase2"] = per_object(phase2, vpn_phase2_weaknesses, "ipsec phase2-interface")
 
         if args.sslvpn and vd:
             p = out("_sslvpn_report.txt")
             generate_sslvpn_report(ssl_vpn_cfg, ssl_vpn_portals, p)
             print(f"[+] SSL-VPN report             -> {p}")
-            all_findings["SSL-VPN"] = ssl_vpn_weaknesses(ssl_vpn_cfg)
-            all_findings["SSL-VPN Portals"] = [fn for pr in ssl_vpn_portals
-                                                for fn in ssl_vpn_portal_weaknesses(pr)]
+            all_findings["SSL-VPN"] = on_settings(ssl_vpn_weaknesses(ssl_vpn_cfg), "vpn ssl settings")
+            all_findings["SSL-VPN Portals"] = per_object(ssl_vpn_portals, ssl_vpn_portal_weaknesses,
+                                                         "ssl-vpn portal")
 
         if args.ha and gl:
             p = out("_ha_report.txt")
             generate_ha_report(ha_cfg, p)
             print(f"[+] HA report                  -> {p}")
-            all_findings["HA Config"] = ha_weaknesses(ha_cfg)
+            all_findings["HA Config"] = on_settings(ha_weaknesses(ha_cfg), "system ha")
 
         if args.log and vd:
             p = out("_logging_report.txt")
             generate_logging_report(fa1, fa2, fa3, syslog1, syslog2, syslog3, syslog4,
                                      log_cfg, evtfilter, disk_cfg, disk_filter, p)
             print(f"[+] Logging report             -> {p}")
-            all_findings["Logging"] = logging_weaknesses(
+            all_findings["Logging"] = on_settings(logging_weaknesses(
                 fa1, fa2, fa3, syslog1, syslog2, syslog3, syslog4,
-                log_cfg, evtfilter, disk_cfg, disk_filter)
+                log_cfg, evtfilter, disk_cfg, disk_filter), "log settings")
 
         if args.dos and vd:
             p = out("_dos_policy_report.txt")
             generate_dos_report(dos_policies, p)
             print(f"[+] DoS policy report          -> {p}")
-            findings_dos = [fn for dp in dos_policies for fn in dos_policy_weaknesses(dp)]
+            findings_dos = per_object(dos_policies, dos_policy_weaknesses, "dos policy")
             if not dos_policies:
                 findings_dos.append(f(M, "No DoS policies configured — no flood/anomaly protection rules active."))
             all_findings["DoS Policies"] = findings_dos
@@ -6884,24 +6955,25 @@ Examples:
                                     snmp_users, dns_cfg, csf_cfg, fips_cfg, ike_cfg,
                                     fg_cfg, p)
             print(f"[+] System hardening report    -> {p}")
-            all_findings["Admin Accounts"]    = [fn for a in admins for fn in admin_weaknesses(a)]
-            all_findings["Interfaces"]        = [fn for i in interfaces for fn in interface_weaknesses(i)]
-            all_findings["Global Hardening"]  = global_hardening_weaknesses(global_cfg)
-            all_findings["Password Policy"]   = password_policy_weaknesses(pw_policy_cfg)
-            all_findings["SSH Config"]        = ssh_config_weaknesses(ssh_cfg)
-            all_findings["NTP"]               = ntp_weaknesses(ntp_cfg)
-            all_findings["Local-in"]          = [fn for l in local_in+local_in6
-                                                  for fn in local_in_weaknesses(l)]
-            all_findings["SNMP"]              = (snmp_sysinfo_weaknesses(snmp_info) +
-                                                 [fn for c in snmp_comm
-                                                  for fn in snmp_community_weaknesses(c)] +
-                                                 [fn for u in snmp_users
-                                                  for fn in snmp_user_weaknesses(u)])
-            all_findings["System DNS"]        = dns_system_weaknesses(dns_cfg)
-            all_findings["IKE Global"]        = ike_global_weaknesses(ike_cfg)
-            all_findings["Security Fabric"]   = csf_weaknesses(csf_cfg)
-            all_findings["FIPS-CC"]           = fips_weaknesses(fips_cfg)
-            all_findings["FortiGuard"]        = fortiguard_weaknesses(fg_cfg)
+            all_findings["Admin Accounts"]    = per_object(admins, admin_weaknesses, "system admin")
+            all_findings["Interfaces"]        = per_object(interfaces, interface_weaknesses, "system interface")
+            all_findings["Global Hardening"]  = on_settings(global_hardening_weaknesses(global_cfg), "system global")
+            all_findings["Password Policy"]   = on_settings(password_policy_weaknesses(pw_policy_cfg),
+                                                            "system password-policy")
+            all_findings["SSH Config"]        = on_settings(ssh_config_weaknesses(ssh_cfg), "system ssh-config")
+            all_findings["NTP"]               = on_settings(ntp_weaknesses(ntp_cfg), "system ntp")
+            all_findings["Local-in"]          = (per_object(local_in, local_in_weaknesses, "local-in policy")
+                                                 + per_object(local_in6, local_in_weaknesses, "local-in policy6"))
+            all_findings["SNMP"]              = (on_settings(snmp_sysinfo_weaknesses(snmp_info),
+                                                             "system snmp sysinfo")
+                                                 + per_object(snmp_comm, snmp_community_weaknesses,
+                                                              "snmp community")
+                                                 + per_object(snmp_users, snmp_user_weaknesses, "snmp user"))
+            all_findings["System DNS"]        = on_settings(dns_system_weaknesses(dns_cfg), "system dns")
+            all_findings["IKE Global"]        = on_settings(ike_global_weaknesses(ike_cfg), "system ike")
+            all_findings["Security Fabric"]   = on_settings(csf_weaknesses(csf_cfg), "system csf")
+            all_findings["FIPS-CC"]           = on_settings(fips_weaknesses(fips_cfg), "system fips-cc")
+            all_findings["FortiGuard"]        = on_settings(fortiguard_weaknesses(fg_cfg), "system fortiguard")
 
         if args.intel and vd:
             p = out("_policy_intelligence_report.txt")
@@ -6974,7 +7046,8 @@ Examples:
         all_findings = {}
         def merge(found, vdom):
             for domain, items in found.items():
-                all_findings.setdefault(domain, []).extend(label_vdom(fn, vdom) for fn in items)
+                all_findings.setdefault(domain, []).extend(
+                    label_vdom(fn, vdom, ref) for fn, ref in zip(items, objects_of(items)))
         merge(run_legacy(global_text, scoped_out("_global"), "global", "global"), "global")
         for name, text in vdom_texts.items():
             slug = re.sub(r'[^A-Za-z0-9._-]+', '_', name) or "vdom"

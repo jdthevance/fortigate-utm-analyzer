@@ -207,6 +207,59 @@ class FindingTests(unittest.TestCase):
         self.assertEqual(doc["counts"]["HIGH"], 1)
 
 
+class FindingObjectTests(unittest.TestCase):
+    """Legacy findings name the object they are about (build plan step 1)."""
+
+    def test_per_object_keeps_text_and_names_object(self):
+        objs = [{"_id": "7"}, {"_id": "9"}]
+        out = utm.per_object(objs, lambda o: [utm.f("HIGH", "weak thing")], "firewall policy")
+        self.assertEqual([str(x) for x in out], ["HIGH: weak thing", "HIGH: weak thing"])
+        self.assertEqual(out.objects, [("7", "firewall policy"), ("9", "firewall policy")])
+        self.assertEqual(utm.finding_details(out[1], out.objects[1]),
+                         {"object": "9", "object_type": "firewall policy"})
+
+    def test_finding_list_stays_aligned(self):
+        a = utm.per_object([{"_id": "1"}], lambda o: ["HIGH: a", "INFO: b"], "firewall policy")
+        b = utm.on_settings(["MEDIUM: c"], "system global")
+        joined = ["INFO: plain"] + a + b
+        self.assertEqual(len(joined), len(joined.objects))
+        self.assertEqual(joined.objects[0], None)
+        self.assertEqual(joined.objects[-1], ("system global", "settings"))
+        merged = utm.FindingList()
+        merged.extend(joined)
+        self.assertEqual(merged.objects, joined.objects)
+
+    def test_explicit_object_is_kept(self):
+        fd = utm.Finding("HIGH", "x", object="named", object_type="user ldap")
+        self.assertEqual(utm.finding_details(fd, ("other", "settings"))["object"], "named")
+
+    def test_legacy_fingerprint_separates_findings_on_one_object(self):
+        a = F.Finding("LEGACY.AV", "HIGH", "SMTP not inspected", object="p1", object_type="antivirus profile")
+        b = F.Finding("LEGACY.AV", "HIGH", "HTTP not inspected", object="p1", object_type="antivirus profile")
+        c = F.Finding("LEGACY.AV", "HIGH", "SMTP not inspected", object="p2", object_type="antivirus profile")
+        self.assertEqual(len({a.fingerprint, b.fingerprint, c.fingerprint}), 3)
+
+    def test_vip_same_ext_and_mapped_port_reported_once(self):
+        vip = {"_id": "rdp", "extip": "203.0.113.1", "mappedip": "10.0.0.5", "extintf": "wan1",
+               "portforward": "enable", "extport": "3389", "mappedport": "3389"}
+        titles = [str(x) for x in utm.vip_weaknesses(vip, [])]
+        self.assertEqual(sum("exposes RDP" in t for t in titles), 1)
+
+    def test_findings_json_names_objects(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run([sys.executable, str(ROOT / "utm.py"), "-c", str(ROOT / "sample_config.conf"),
+                            "--all", "-pa", "--findings-json", "--out-dir", tmp],
+                           capture_output=True, text=True, timeout=300, check=True)
+            fs = json.loads((Path(tmp) / "sample_config.conf_findings.json").read_text())["findings"]
+        policy = [x for x in fs if x["domain"] == "Firewall Policies"]
+        self.assertTrue(policy and all(x["object_type"] == "firewall policy" and x["object"] for x in policy))
+        settings = [x for x in fs if x["domain"] == "Global Hardening"]
+        self.assertTrue(all(x["object"] == "system global" for x in settings))
+        self.assertFalse([x for x in fs if x["evidence"].get("object_unknown")])
+        # What is left without an object is about the VDOM or device as a whole.
+        self.assertLess(sum(1 for x in fs if not x["object"]), len(fs) // 10)
+
+
 class CliTests(unittest.TestCase):
     def test_findings_json(self):
         with tempfile.TemporaryDirectory() as tmp:

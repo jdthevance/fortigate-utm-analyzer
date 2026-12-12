@@ -3,10 +3,10 @@
 ================================================================================
   Config file  : <TMP>/sample_config.conf
   Risk Rating  : CRITICAL
-  Risk Score   : 920.0  (CRITICAL×10 + HIGH×5 + MEDIUM×2 + INFO×0.5)
-  Total Findings: 324
+  Risk Score   : 900.0  (CRITICAL×10 + HIGH×5 + MEDIUM×2 + INFO×0.5)
+  Total Findings: 322
 
-  CRITICAL       22
+  CRITICAL       20
   HIGH           83
   MEDIUM        117
   INFO          102
@@ -52,7 +52,7 @@
   Security Fabric                         0     0     0     1      1
   System DNS                              0     0     2     2      4
   Unused Objects                          0     0     3     5      8
-  VIP Security                            4     0     6     3     13
+  VIP Security                            2     0     6     3     11
   VPN Phase1                              0     7     4     1     12
   VPN Phase2                              0     4     1     0      5
   Web Filter                              0     0     4     2      6
@@ -165,8 +165,6 @@
   [SSL-VPN                       ]  HIGH: SSL-VPN: idle timeout 0 — sessions never timeout.
   [SSL-VPN Portals               ]  HIGH: SSL-VPN portal 'full-access': split tunneling enabled — non-VPN traffic bypasses FortiGate entirely.
   [VIP Security                  ]  CRITICAL: VIP 'RDP-Server': exposes RDP (port 3389) from internet → 192.168.1.100. RDP exposed to internet — BlueKeep/credential brute-force. Use VPN instead.
-  [VIP Security                  ]  CRITICAL: VIP 'RDP-Server': exposes RDP (port 3389) from internet → 192.168.1.100. RDP exposed to internet — BlueKeep/credential brute-force. Use VPN instead.
-  [VIP Security                  ]  CRITICAL: VIP 'SMB-Server': exposes SMB (port 445) from internet → 192.168.1.101. SMB/CIFS exposed to internet — EternalBlue/ransomware risk. Remove immediately.
   [VIP Security                  ]  CRITICAL: VIP 'SMB-Server': exposes SMB (port 445) from internet → 192.168.1.101. SMB/CIFS exposed to internet — EternalBlue/ransomware risk. Remove immediately.
   [VPN Phase1                    ]  HIGH: VPN 'vpn-to-branch': IKEv1 aggressive mode — PSK hash sent in cleartext, offline cracking possible.
   [VPN Phase1                    ]  HIGH: VPN 'vpn-to-branch': weak algorithm 'DES' in IKE proposal — use AES256/SHA256+.
