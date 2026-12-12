@@ -67,8 +67,10 @@ optional extras.
       `object_type`); only VDOM- or device-wide statements have none
       (about 7% on the sample). Fixed the VIP check reporting equal
       ext/mapped ports twice.
-- [ ] Remaining custom text parsers in utm.py (SSL/AV v2, DoS, SD-WAN,
-      certificates, NTP servers, IPS anomalies) read the parse tree
+- [x] Remaining custom text parsers in utm.py (SSL/AV profiles, DoS policies,
+      NTP servers, SD-WAN) read the parse tree; the text scanners remain only
+      as the fallback for configs that do not parse cleanly. SD-WAN fixed
+      (zones, SLA thresholds); unused IPS-anomaly stub removed.
 - [ ] Global-vs-VDOM split done on the tree instead of `split_vdoms()` text,
       and global findings reported once (known limit after Phase 0)
 - [ ] Move utm.py's audit domains, policyaudit and fwbaudit into `analyzer/`;
