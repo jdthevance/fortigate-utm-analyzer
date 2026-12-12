@@ -42,6 +42,7 @@ _MASKS = [
     (re.compile(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?::\d{2})? UTC"), "<TIMESTAMP>"),
     (re.compile(r'("(?:elapsed|duration|seconds)[a-z_]*"\s*:\s*)[0-9.]+'), r"\1<ELAPSED>"),
     (re.compile(r"(Analysis time\s*:\s*)[0-9.]+"), r"\1<ELAPSED>"),
+    (re.compile(r"(Finished in )[0-9.]+( s)"), r"\1<ELAPSED>\2"),
 ]
 _REPORT_DATA = re.compile(r'<script id="report-data" type="application/json">(.*?)</script>', re.S)
 
