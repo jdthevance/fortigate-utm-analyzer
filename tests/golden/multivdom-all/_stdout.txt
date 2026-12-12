@@ -1,0 +1,55 @@
+[*] Parsing config: <TMP>/multi_vdom.conf
+[*] Parsed (global): 0 IPv4 policies, 0 IPv6 policies, 0 SSL profiles, 0 AV profiles, 0 VPN tunnels, 2 admins, 3 interfaces, 0 DoS policies
+[+] HA report                  -> <OUT>/multi_vdom.conf_global_ha_report.txt
+[+] System hardening report    -> <OUT>/multi_vdom.conf_global_system_report.txt
+[+] Interface exposure report  -> <OUT>/multi_vdom.conf_global_interface_exposure_report.txt
+[*] Parsed (VDOM root): 3 IPv4 policies, 0 IPv6 policies, 2 SSL profiles, 1 AV profiles, 1 VPN tunnels, 2 admins, 3 interfaces, 0 DoS policies
+[+] Local-in report            -> <OUT>/multi_vdom.conf_vdom-root_local_in_report.txt
+[+] Firewall policy report     -> <OUT>/multi_vdom.conf_vdom-root_firewall_policy_report.txt
+[+] SSL/SSH inspection report  -> <OUT>/multi_vdom.conf_vdom-root_ssl_inspection_report.txt
+[+] Antivirus report           -> <OUT>/multi_vdom.conf_vdom-root_antivirus_report.txt
+[+] UTM profiles report        -> <OUT>/multi_vdom.conf_vdom-root_utm_profiles_report.txt
+[+] VPN (IPsec) report         -> <OUT>/multi_vdom.conf_vdom-root_vpn_report.txt
+[+] SSL-VPN report             -> <OUT>/multi_vdom.conf_vdom-root_sslvpn_report.txt
+[+] Logging report             -> <OUT>/multi_vdom.conf_vdom-root_logging_report.txt
+[+] DoS policy report          -> <OUT>/multi_vdom.conf_vdom-root_dos_policy_report.txt
+[+] Anti-DoS full audit report -> <OUT>/multi_vdom.conf_vdom-root_antidos_report.txt
+    DoS Protection Score: 0.0/10 — CRITICAL — NO EFFECTIVE DoS PROTECTION
+[+] Policy intelligence report -> <OUT>/multi_vdom.conf_vdom-root_policy_intelligence_report.txt
+[+] Unused objects report      -> <OUT>/multi_vdom.conf_vdom-root_unused_objects_report.txt
+[+] VIP security report        -> <OUT>/multi_vdom.conf_vdom-root_vip_security_report.txt
+[+] SD-WAN report              -> <OUT>/multi_vdom.conf_vdom-root_sdwan_report.txt
+[+] Certificate audit report   -> <OUT>/multi_vdom.conf_vdom-root_certificate_report.txt
+[+] Fabric connector report    -> <OUT>/multi_vdom.conf_vdom-root_fabric_connector_report.txt
+[+] AI/LLM audit report        -> <OUT>/multi_vdom.conf_vdom-root_ai_llm_audit_report.txt
+[*] Parsed (VDOM dmz): 6 IPv4 policies, 0 IPv6 policies, 0 SSL profiles, 0 AV profiles, 0 VPN tunnels, 2 admins, 4 interfaces, 0 DoS policies
+[+] Local-in report            -> <OUT>/multi_vdom.conf_vdom-dmz_local_in_report.txt
+[+] Firewall policy report     -> <OUT>/multi_vdom.conf_vdom-dmz_firewall_policy_report.txt
+[+] SSL/SSH inspection report  -> <OUT>/multi_vdom.conf_vdom-dmz_ssl_inspection_report.txt
+[+] Antivirus report           -> <OUT>/multi_vdom.conf_vdom-dmz_antivirus_report.txt
+[+] UTM profiles report        -> <OUT>/multi_vdom.conf_vdom-dmz_utm_profiles_report.txt
+[+] VPN (IPsec) report         -> <OUT>/multi_vdom.conf_vdom-dmz_vpn_report.txt
+[+] SSL-VPN report             -> <OUT>/multi_vdom.conf_vdom-dmz_sslvpn_report.txt
+[+] Logging report             -> <OUT>/multi_vdom.conf_vdom-dmz_logging_report.txt
+[+] DoS policy report          -> <OUT>/multi_vdom.conf_vdom-dmz_dos_policy_report.txt
+[+] Anti-DoS full audit report -> <OUT>/multi_vdom.conf_vdom-dmz_antidos_report.txt
+    DoS Protection Score: 2.7/10 — POOR
+[+] Policy intelligence report -> <OUT>/multi_vdom.conf_vdom-dmz_policy_intelligence_report.txt
+[+] Unused objects report      -> <OUT>/multi_vdom.conf_vdom-dmz_unused_objects_report.txt
+[+] VIP security report        -> <OUT>/multi_vdom.conf_vdom-dmz_vip_security_report.txt
+[+] SD-WAN report              -> <OUT>/multi_vdom.conf_vdom-dmz_sdwan_report.txt
+[+] Certificate audit report   -> <OUT>/multi_vdom.conf_vdom-dmz_certificate_report.txt
+[+] Fabric connector report    -> <OUT>/multi_vdom.conf_vdom-dmz_fabric_connector_report.txt
+[+] AI/LLM audit report        -> <OUT>/multi_vdom.conf_vdom-dmz_ai_llm_audit_report.txt
+[+] BGP Security                -> <OUT>/multi_vdom.conf_bgp_security_report.txt
+[+] RADIUS                      -> <OUT>/multi_vdom.conf_radius_report.txt
+[+] LDAP                        -> <OUT>/multi_vdom.conf_ldap_report.txt
+[+] SAML                        -> <OUT>/multi_vdom.conf_saml_report.txt
+[+] Policy analysis report     -> <OUT>/multi_vdom.conf_policy_analysis_report.txt
+[+] Policy analysis JSON       -> <OUT>/multi_vdom.conf_policy_analysis.json
+[+] Offline HTML dashboard     -> <OUT>/multi_vdom.conf_REPORT.html
+[+] Executive summary          -> <OUT>/multi_vdom.conf_SUMMARY.txt
+[+] Summary JSON               -> <OUT>/multi_vdom.conf_SUMMARY.json
+
+    Risk Rating : CRITICAL   Score : 1233.5
+    CRITICAL: 23  HIGH: 120  MEDIUM: 157  INFO: 179
