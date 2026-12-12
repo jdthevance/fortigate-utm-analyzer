@@ -28,7 +28,7 @@ python3 -m analyzer fortigate -c firewall.conf --all     # same as utm.py
 python3 -m analyzer model firewall.conf                  # vendor-neutral model as JSON
 ```
 
-- **One parser.** Every audit reads a single parse of the configuration (previously the text was scanned about 70 times per VDOM). 20,000 policies with `--all --html -pa`: 25.0 s → 21.2 s.
+- **One parser.** Every audit reads a single parse of the configuration (previously the text was scanned about 70 times per VDOM). With `--all --html -pa`, about 10% faster at 5,000 policies (4.3 s → 3.8 s) and about 5% at 20,000 (median 24.9 s → 23.5 s); memory and report size are unchanged.
 - **Typed findings** (`--findings-json`): rule ID, severity, VDOM, object, evidence and a stable fingerprint for every finding, redacted unless `--no-redact`. This is the format the web app, run history and the Go port will use.
 
 ## What's new: multi-VDOM coverage, redacted reports, smaller HTML (Phase 0)
